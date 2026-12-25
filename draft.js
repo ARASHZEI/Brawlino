@@ -6,6 +6,7 @@ function draft13(){
  let h='<div class="bcPair">'+bcSelector('مود',bcPlans.map(x=>x[0]),bcMode,"bcMode=+this.value;currentMap=mapsFor()[0]?.i??-1")+bcSelector('زمین',bcTerrain.map(x=>x[0]),bcMap,'bcMap=+this.value')+'</div>'
  h+=bcSelector('نقشه',['سایر نقشه‌ها',...maps.map(m=>m.map+(bcMode===6?' · '+m.mode.split('-')[0]:''))],maps.findIndex(m=>m.i===currentMap)+1,'currentMap=mapsFor()[this.value-1]?.i??-1')
  h+=meta?'<small>برد و استفاده در این مپ · داده ذخیره‌شده ۲۵ دسامبر ۲۰۲۶</small>':'<small>برای این مپ آمار نداریم. پیشنهادها بر اساس نقش و زمین‌اند.</small>'
+ h+=metaInfo(meta)
  h+='<div class="row"><h3>انتخاب‌های درفت</h3><button onclick="roles13.fill(\'\');render()">پاک کردن</button></div>'
  for(let [label,start,len] of [['تیم ما',0,2],['حریف',2,3],['بن‌ها',5,6]]){
  h+='<small>'+label+'</small><div class="slot r'+start+'">'
@@ -14,7 +15,7 @@ function draft13(){
  }h+='</div>'
  }
  let our=roles13.slice(0,2).filter(Boolean),enemies=roles13.slice(2,5).filter(Boolean)
- let role=n=>bcRoster[n][1],stats=n=>meta?.stats[n],pool=bcNames.filter(n=>!roles13.includes(n))
+ let role=n=>bcRoster[n][1],stats=n=>blend13(meta,n),pool=bcNames.filter(n=>!roles13.includes(n))
  function rank(n,team){
  let [w,u]=stats(n)||[50,0],vs=enemies.filter(x=>bcRoles[role(x)].slice(2,4).includes(n)),terrain=bcTerrain[bcMap][1].split(' ').includes(n),balanced=!team.some(t=>role(t)===role(n)),onMode=bcPlans[bcMode][2].split(' ').includes(n),weak=enemies.filter(x=>bcRoles[role(n)].slice(2,4).includes(x))
  return {n,w,u,score:(w-50)*Math.min(1,u/0.4)+vs.length*5-weak.length*5+(terrain?4:0)+(balanced?2:-4)+(onMode?2:0)+(known.has(n.toUpperCase())?1:0),why:[vs.length?'کانتر نقش '+vs.join(' و '):'',terrain?'مناسب این زمین':'',balanced&&team.length?'تکمیل نقش تیم':'',onMode?'مناسب مود':'',known.has(n.toUpperCase())?'از برترین‌های تو':'',weak.length?'احتیاط مقابل '+weak.join(' و '):''].filter(Boolean).join(' · ')}
@@ -23,10 +24,11 @@ function draft13(){
  let top=sorted(our),combo=[...our]
  while(combo.length<(bcMode===6?1:3))combo.push(sorted(combo)[0].n)
  let ban=top.filter(x=>!combo.includes(x.n)).sort((a,b)=>((stats(b.n)?.[2]||0)+b.score)-((stats(a.n)?.[2]||0)+a.score))[0]
+ h+='<button class="full lime" onclick="document.getElementById(\'rec13\').scrollIntoView()">دیدن پیشنهادها ↓</button><div id="rec13"></div>'
  h+='<h3>ترکیب پیشنهادی</h3><div class="bcPicks">'+combo.map(bcPick).join('')+'</div><p>'+bcPlans[bcMode][3]+'</p>'
  if(bcMode!==6)h+='<div class="row"><small>پیشنهاد بن</small><bdi>'+esc(ban.n)+'</bdi></div>'
  h+='<h3>گزینه‌های انتخاب بعدی</h3><small>درصدها برای خود براولر روی این نقشه‌اند و احتمال برد تیم نیستند.</small>'
- return h+top.slice(0,5).map(x=>'<div class="metaChoice"><div class="row">'+face(x.n)+'<bdi>'+esc(x.n)+'</bdi><span class="win">'+(stats(x.n)?fa(x.w)+'٪ برد':'')+'</span></div><p>'+bcRoles[role(x.n)][0]+' · '+bcRoles[role(x.n)][1]+'</p><small>'+esc(x.why||'عملکرد روی نقشه و تناسب با نقش')+'</small>'+(stats(x.n)?'<small>سهم استفاده '+fa(x.u)+'٪</small>':'')+'</div>').join('')+(meta?'<a href="'+meta.source+'">آمار مپ در Brawl Time Ninja ↗</a>':'')+'<small>ترتیب پیشنهادها ترکیبی از عملکرد مپ، نقش، حریف، زمین و براولرهای برتر توست. کانترها تخمینی‌اند.</small>'
+ return h+top.slice(0,5).map(x=>'<div class="metaChoice"><div class="row">'+face(x.n)+'<bdi>'+esc(x.n)+'</bdi><span class="win">'+(stats(x.n)?fa(x.w)+'٪ برد':'')+'</span></div><p>'+bcRoles[role(x.n)][0]+' · '+bcRoles[role(x.n)][1]+'</p><small>'+esc(x.why||'عملکرد روی نقشه و تناسب با نقش')+'</small>'+(stats(x.n)?'<small>'+(stats(x.n)[3]?'نمونه براولینو · '+fa(stats(x.n)[3])+' حضور · ':'آرشیو · ')+'سهم استفاده '+fa(x.u)+'٪</small>':'')+'</div>').join('')+(meta?'<a href="'+meta.source+'">آمار مپ در Brawl Time Ninja ↗</a>':'')+'<details><summary>تمرین با Power League Prodigy</summary><a href="https://powerleagueprodigy.com/plprodigy">شبیه‌ساز پیک و بن ↗</a><a href="https://powerleagueprodigy.com/draftboard">تخته تاکتیکی ↗</a></details><small>ترتیب پیشنهادها ترکیبی از عملکرد مپ، نقش، حریف، زمین و براولرهای برتر توست. کانترها تخمینی‌اند.</small>'
 }
 let pickSlot=-1
 function openPick(i){

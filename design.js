@@ -8,7 +8,7 @@ function intro(team){
 return `<section class="banner"><img src="${art[team?'spike':'11']}" alt=""><div><small>${team?'هم‌تیمی‌یاب':'کلن‌های ایرانی'}</small><h2>${team?'یه تیم بساز!':'کلنت رو معرفی کن'}</h2><button class="lime" onclick="go('new')">${ico('plus')}${team?'ثبت درخواست':'ثبت کلن'}</button></div></section>
 ${team&&!profile.tag?'<button class="quick" onclick="go(\'profile\')">'+ico('gamepad-2')+'<span>فقط تگت رو وارد کن<small>نام، کاپ و کلن از بازی دریافت می‌شوند</small></span>'+ico('chevron-left')+'</button>':''}
 ${team&&profile.tag?summary():''}
-${team?`<div class="arenaLinks"><button onclick="arenaOpen()">${ico('trophy')} جام و لیگ</button><button onclick="go('coach');bcState=1;render()">${ico('swords')} دستیار درفت</button></div>`:''}
+${team?`<div class="arenaLinks"><button onclick="arenaOpen()">${ico('trophy')} جام و لیگ</button><button onclick="bcState=1;go('coach')">${ico('swords')} درفت</button><button onclick="bcState=3;go('coach')">${ico('layout-grid')} ابزارها</button></div>`:''}
 <div class="row gap"><h3>${team?'آماده‌ی بازی':'کلن‌های عضوگیر'}</h3><button class="small" onclick="refresh()">${ico('refresh-cw')} تازه‌سازی</button></div>`
 }
 function summary(){
@@ -16,7 +16,7 @@ let m=mine?.tag===profile.tag?mine:null
 return `<button class="quick" onclick="section=0;go('stats')">${ico('chart-no-axes-column')}<span><bdi>${esc(profile.name)}</bdi><small>${fa(profile.cups)} کاپ · ${esc(m?.club||'مسیر پیشرفت من')}</small></span>${ico('chevron-left')}</button>`
 }
 function fetchBox(club=false){
-return `<div class="card"><label>تگ ${club?'کلن':'بازیکن'}<input id="apiTag" dir="ltr" maxlength="16" placeholder="#2PPY" value="${club?'':esc(profile.tag||'')}"></label><button type="button" class="full lime" onclick="fillGame(${club})">${ico('refresh-cw')} ${club?'دریافت نام و حداقل کاپ':'دریافت از بازی'}</button><small id="fetchNote">${club?'نیازمند سرور ۱.۲':'تگ را از پروفایل بازی کپی کن. رمز لازم نیست.'}</small></div>`
+return `<div class="card"><label>تگ ${club?'کلن':'بازیکن'}<input id="apiTag" dir="ltr" maxlength="16" placeholder="#2PPY" value="${club?'':esc(profile.tag||'')}"></label><button type="button" class="full lime" onclick="fillGame(${club})">${ico('refresh-cw')} ${club?'دریافت نام و حداقل کاپ':'دریافت از بازی'}</button><small id="fetchNote">${club?'نیازمند سرور ۱.۲':'تگ را از بازی کپی کن. نتیجه نبردهای ۳×۳ بدون نام یا تگ در آمار هفتگی درفت به کار می‌رود.'}</small></div>`
 }
 async function requestPlayer(tag,op='player'){
 if(!url)throw Error('حالت آزمایشی فعال است')

@@ -3,7 +3,7 @@ import base64,json
 encode=lambda p:base64.b64encode(Path(p).read_bytes()).decode()
 png=lambda p:'data:image/png;base64,'+encode(p)
 s=Path('ui.html').read_text().replace('FONTDATA',encode('assets/v.woff2')).replace('PORTRAITS',json.dumps([png(p) for p in sorted(Path('portraits').glob('*.png'))]))
-for mod in ('design','coach','support','league','draft'):
+for mod in ('design','coach','support','league','draft','rolling'):
  for ext in ('css','js'):
   p=Path(mod+'.'+ext)
   s=s.replace('INCLUDE_'+mod+'_'+ext,p.read_text() if p.exists() else '')

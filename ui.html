@@ -26,6 +26,7 @@ INCLUDE_support_js
 INCLUDE_coach_js
 INCLUDE_league_js
 INCLUDE_draft_js
+INCLUDE_rolling_js
 const demo=read('sample', ['آریا','Nika','پارسا','آذرخش','شاهین'].map((name,i)=>({name,id:i,author:i,kind:i<3?'team':'club',mode:i<3?modes[i]:'جذب عضو',goal:goals[i%4],cups:[42500,28300,36000,12000,25000][i],tag:['#PYLQG','#2R9JP','#GVUPQ','#VYYPG','#9PUPR'][i],expires:Date.now()+(i<3?26-i*6:9000)*60000})))
 const pics=PORTRAITS
 let section=0,live=null,ranking=null
@@ -104,7 +105,7 @@ let edit=page==='profile'
 s+=`<h2>${edit?'پروفایل من':team?'درخواست هم‌تیمی':'معرفی کلن'}</h2>${edit&&mine?passport(mine):''}${url?fetchBox(!edit&&!team):''}<form onsubmit="submitAd(event)" oninvalid="document.getElementById('manual').open=true"><details id="manual" ${!url||!edit?'open':''}><summary>${edit?'ورود دستی':'مشخصات آگهی'}</summary>${edit||team?fields(profile):fields({}).replace('نام نمایشی','نام کلن').replace('بازیکن','کلن').replace('تعداد','حداقل')}${edit?'<button class="full">ذخیره دستی</button>':''}</details>${edit?'':(team?lobbyForm()+'<label>مود بازی<select id="mode">'+options(modes)+'</select></label>':'')+'<label>هدف<select id="goal">'+options(goals)+'</select></label><small>نام، تگ و کاپ عمومی می‌شوند. آگهی جدید جای قبلی را می‌گیرد و '+(team?'۳۰ دقیقه':'۷ روز')+' اعتبار دارد.</small>'}<button ${edit?'hidden style="display:none"':''} class="lime full">${edit?'ذخیره پروفایل':url?'انتشار آگهی':'ثبت آزمایشی'}</button></form>`
 if(edit)s+='<div class="card">تگ تأییدنشده است. پروفایل روی همین دستگاه ذخیره می‌شود. با پاک کردن داده‌ها، دسترسی به آگهی‌ها از بین می‌رود.</div><button class="full" onclick="go(\'settings\')">تنظیمات و مدیریت</button>'
 }
-if(page==='detail'&&team&&!x.mine&&url&&data.version==='1.3')s+=`<button class="full" onclick="act('like')">هم‌تیمی خوب · ${fa(x.likes||0)} تأیید</button>`;if(page==='detail'&&team&&url)s+=`<button class="full" onclick="showPlayer(selected.tag)">دیدن آمار بازیکن</button>`;if(page==='detail')s+='<h2>جزئیات آگهی</h2>'+card(x,0,true)+'<p>تگ '+(team?'بازیکن':'کلن')+' · تأییدنشده</p><input dir="ltr" readonly id="copy" onclick="this.select()" value="'+esc(x.tag)+'"><button class="lime full" onclick="copyTag()">کپی تگ برای جست‌وجو در بازی</button>'+(x.mine?'<button class="full danger" onclick="act(\'remove\')">حذف آگهی من</button>':'<button class="full" onclick="act(\'flag\')">گزارش تخلف</button><button class="full danger" onclick="hidden.push(selected.author);save(\'blocked\',hidden);back()">مسدود کردن در این دستگاه</button>')
+if(page==='detail'&&team&&!x.mine&&url&&data.version?.startsWith('1.3'))s+=`<button class="full" onclick="act('like')">هم‌تیمی خوب · ${fa(x.likes||0)} تأیید</button>`;if(page==='detail'&&team&&url)s+=`<button class="full" onclick="showPlayer(selected.tag)">دیدن آمار بازیکن</button>`;if(page==='detail')s+='<h2>جزئیات آگهی</h2>'+card(x,0,true)+'<p>تگ '+(team?'بازیکن':'کلن')+' · تأییدنشده</p><input dir="ltr" readonly id="copy" onclick="this.select()" value="'+esc(x.tag)+'"><button class="lime full" onclick="copyTag()">کپی تگ برای جست‌وجو در بازی</button>'+(x.mine?'<button class="full danger" onclick="act(\'remove\')">حذف آگهی من</button>':'<button class="full" onclick="act(\'flag\')">گزارش تخلف</button><button class="full danger" onclick="hidden.push(selected.author);save(\'blocked\',hidden);back()">مسدود کردن در این دستگاه</button>')
 if(page==='about')s=supportView()
 if(page==='settings')s+=`<h2>اتصال به سرور</h2><small>سرور براولینو از قبل تنظیم شده است.</small><input readonly id="endpoint" dir="ltr" placeholder="https://…workers.dev" value="${server}"><button class="full lime" onclick="connect()">بررسی و اتصال</button><button class="full" onclick="connect(true)">حالت آزمایشی</button><button class="full" onclick="hidden=[];save('blocked',[]);msg('فهرست پاک شد')">رفع مسدودی همه</button><h3>مدیریت گزارش‌ها</h3>${url?'<input type="password" id="pw" placeholder="رمز مدیر">':''}<button class="full" onclick="login()">${url?'ورود مدیر':'مشاهده مدیریت آزمایشی'}</button>`
 if(page==='admin')s+='<h2>گزارش‌ها</h2>'+(posts.map((a,i)=>a.reports?card(a,i,true)+`<div class="row"><small>${fa(a.reports)} گزارش</small><button onclick="act('remove',${i})">حذف</button><button class="danger" onclick="act('ban',${i})">مسدودسازی</button></div>`:'').join('')||'گزارشی وجود ندارد.')
@@ -122,7 +123,7 @@ if(page==='profile'||kind==='team'){if(mine&&(mine.tag!==p.tag||mine.cups!==p.cu
 if(page==='profile'){section=0;go('stats');return msg('پروفایل ذخیره شد')}
 let room=kind==='team'?roomCode($('room').value):''
 if(room===null)return msg('لینک رسمی یا کد تیم را بررسی کن')
-if(room&&url&&data.version!=='1.3')return msg('برای لینک لابی، Worker ۱.۳ لازم است')
+if(room&&url&&!data.version?.startsWith('1.3'))return msg('برای لینک لابی، Worker ۱.۳ لازم است')
 if(await call('post',{...p,room,kind,mode:kind==='team'?$('mode').value:'جذب عضو',goal:$('goal').value}))go(kind)}
 call().then(()=>{if(page===kind||page==='about')render();syncMe()});render()
 </script></html>

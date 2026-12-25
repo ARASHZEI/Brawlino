@@ -58,4 +58,10 @@ function bcCompare(){
  let rows=a.map(n=>{let [id,role,g,s]=bcRoster[n],r=bcRoles[role];return [r[0],r[1],g[0]||'—',s[0]||'—',r.slice(2,4).filter(x=>x!==n).join(' / ')]})
  return h+'<div class="bcPair">'+a.map(n=>'<div>'+face(n)+'</div>').join('')+'</div><article>'+['نقش','کاربرد','گجت نمونه','استار پاور نمونه','کانتر احتمالی نقش'].map((t,i)=>'<div class="bcCaption">'+t+'</div><div class="bcPair">'+rows.map(r=>'<bdi>'+esc(r[i])+'</bdi>').join('')+'</div>').join('')+'</article><small>مشخصات از BrawlAPI است و ممکن است با تغییرات بازی فرق کند. کانترها پیشنهاد نقش‌محورند.</small>'
 }
-function coachView(){return '<section class="bc"><h2>دستیار بازی</h2><div class="bcTabs">'+['رویدادها','درفت و ترکیب','مقایسه'].map((t,i)=>'<button aria-pressed="'+(i===bcState)+'" onclick="bcState='+i+';bcRefresh()">'+t+'</button>').join('')+'</div>'+(bcState===0?bcList():bcState===1?draft13():bcCompare())+'</section>'}
+function coachView(){return '<section class="bc"><h2>دستیار بازی</h2><div class="bcTabs">'+['رویدادها','درفت و ترکیب','مقایسه','ابزارها'].map((t,i)=>'<button aria-pressed="'+(i===bcState)+'" onclick="bcState='+i+';bcRefresh()">'+t+'</button>').join('')+'</div>'+(bcState===0?bcList():bcState===1?draft13():bcState===2?bcCompare():tools13())+'</section>'}
+function tools13(){return '<h3>ابزارهای آنلاین</h3><p class="muted">صفحه اصلی هر سایت داخل برنامه باز می‌شود. انتخاب‌ها و تگت خودکار به سایت فرستاده نمی‌شوند.</p>'+[
+['swords','شبیه‌ساز پیک و بن','PL Prodigy','https://powerleagueprodigy.com/plprodigy'],
+['panels-top-left','تخته تاکتیکی درفت','PL Prodigy','https://powerleagueprodigy.com/draftboard'],
+['chart-no-axes-column','رتبه‌بندی براولرها','Brawl Time Ninja','https://brawltime.ninja/tier-list/brawler'],
+['map','مپ‌های امروز و انتخاب‌ها','Brawlify','https://brawlify.com/maps']
+].map(([icon,t,site,href])=>`<a class="quick tool13" href="${href}">${ico(icon)}<span>${t}<small dir="ltr">${site}</small></span>${ico('chevron-left')}</a>`).join('')}

@@ -19,3 +19,4 @@
 .bc .bcPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .bc .bcPair img{width:53px;height:53px}
 .bc .bcPair select{margin-bottom:6px}
+.tool13 svg{width:24px;height:24px}.tool13 small{text-align:right}.bc .bcTabs button{font-size:12px;padding:2px}.bc .bcTabs{gap:2px}.bc .bcTabs button:nth-child(2){flex:1.35}

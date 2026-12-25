@@ -47,3 +47,11 @@ console.log('league OK')
 let ad=(await req13(0,{},null,'list')).posts[0]
 for(let i=0;i<2;i++)assert.equal((await req13(1,{},ad.id,'like')).posts[0].likes,1)
 console.log('kudos ok')
+let duo=[[{name:'a',tag:'#PPP',brawler:{name:'SPIKE'}},{brawler:{name:'RICO'}},{brawler:{name:'MAX'}}],[{brawler:{name:'PIPER'}},{brawler:{name:'LOU'}},{brawler:{name:'GALE'}}]]
+globalThis.fetch=async u=>Response.json(u.includes('battlelog')?{items:[{event:{mode:'brawlBall',map:'Triple Dribble'},battleTime:new Date(Date.now()-60000).toISOString().slice(0,19)+'Z',battle:{result:'victory',teams:duo}}]}:{name:'Player',tag:'#PPP',trophies:100})
+await lookup('player','#PPP')
+let liveData=await req13(0,{map:'Triple Dribble',mode:'brawlball'},null,'meta')
+assert.deepEqual(liveData.counts.SPIKE,[1,1])
+assert.deepEqual(liveData.counts.GALE,[0,1])
+assert(!JSON.stringify(liveData).includes('#PPP'))
+console.log('meta ok')

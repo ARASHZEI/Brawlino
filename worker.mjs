@@ -1,10 +1,25 @@
+async function sample(log,tag,q,db,now){
+let rows=[]
+for(let {event,battle:b,battleTime:time} of (log?.items||[]).slice(0,12)){
+ if(!event?.map||!event.mode||b?.teams?.length!==2||b.type==='friendly'||!['victory','defeat'].includes(b.result)||!b.teams.every(t=>t.length===3&&t.every(x=>x.brawler?.name)))continue
+ let t=Date.parse(String(time).replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/,'$1-$2-$3T$4:$5:$6'))
+ if(!Number.isFinite(t)||t>now||now-t>604800000)continue
+ let ix=b.teams.findIndex(team=>team.some(x=>x.tag===tag))
+ if(ix<0)continue
+ let teams=b.teams.map(team=>team.map(x=>x.brawler.name).sort())
+ if((ix===0)!==(b.result==='victory'))teams.reverse()
+ let code=JSON.stringify(teams)
+ rows.push(q('INSERT OR IGNORE INTO samples VALUES(?,?,?,?)',event.map,event.mode.toLowerCase(),t,code))
+}
+if(rows.length)await db.batch([...rows,q('DELETE FROM samples WHERE stamp<?',now-604800000)])
+}
 let ready=false
-const schema=["CREATE TABLE IF NOT EXISTS posts(id TEXT PRIMARY KEY, owner TEXT, body TEXT, expires INTEGER);", "CREATE INDEX IF NOT EXISTS recent ON posts(expires);", "CREATE UNIQUE INDEX IF NOT EXISTS pertype ON posts(owner,json_extract(body,'$.kind'));", "CREATE TABLE IF NOT EXISTS flags(id TEXT, reporter TEXT, PRIMARY KEY(id,reporter));", "CREATE TABLE IF NOT EXISTS bans(owner TEXT PRIMARY KEY);", "CREATE TABLE IF NOT EXISTS cups(id TEXT PRIMARY KEY,host TEXT UNIQUE,created INTEGER,rev INTEGER,body TEXT);", "CREATE INDEX IF NOT EXISTS cups_date ON cups(created);", "CREATE TABLE IF NOT EXISTS kudos(owner TEXT, voter TEXT,PRIMARY KEY(owner,voter));"]
-export default {async fetch(req,e){
+const schema=["CREATE TABLE IF NOT EXISTS posts(id TEXT PRIMARY KEY, owner TEXT, body TEXT, expires INTEGER);", "CREATE INDEX IF NOT EXISTS recent ON posts(expires);", "CREATE UNIQUE INDEX IF NOT EXISTS pertype ON posts(owner,json_extract(body,'$.kind'));", "CREATE TABLE IF NOT EXISTS flags(id TEXT, reporter TEXT, PRIMARY KEY(id,reporter));", "CREATE TABLE IF NOT EXISTS bans(owner TEXT PRIMARY KEY);", "CREATE TABLE IF NOT EXISTS cups(id TEXT PRIMARY KEY,host TEXT UNIQUE,created INTEGER,rev INTEGER,body TEXT);", "CREATE INDEX IF NOT EXISTS cups_date ON cups(created);", "CREATE TABLE IF NOT EXISTS kudos(owner TEXT, voter TEXT,PRIMARY KEY(owner,voter));", "CREATE TABLE IF NOT EXISTS samples(map TEXT,mode TEXT,stamp INTEGER,teams TEXT,PRIMARY KEY(map,mode,stamp,teams));", "CREATE INDEX IF NOT EXISTS samples_age ON samples(stamp);"]
+export default {async fetch(req,e,ctx){
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type,Authorization','Access-Control-Allow-Methods':'POST,OPTIONS','Cache-Control':'no-store'}
 const reply=o=>Response.json(o,{headers}),bad=error=>reply({error})
 if(req.method==='OPTIONS')return new Response(null,{headers})
-if(req.method==='GET')return reply({version:'1.3',database:!!e.DB,stats:!!e.BS_TOKEN})
+if(req.method==='GET')return reply({version:'1.3.1',database:!!e.DB,stats:!!e.BS_TOKEN})
 if(req.method!=='POST'||Number(req.headers.get('content-length'))>4096)return bad('درخواست نامعتبر')
 try{
 if(!e.DB)return bad('اتصال D1 با نام DB را تنظیم کن')
@@ -15,6 +30,13 @@ let me=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEn
 let {op,p,id,admin}=await req.json(),now=Date.now(),mod=!!e.ADMIN&&admin===e.ADMIN
 let q=(s,...a)=>a.length?e.DB.prepare(s).bind(...a):e.DB.prepare(s)
 if(await q('SELECT 1 FROM bans WHERE owner=?',me).first())return bad('حساب محدود شده است')
+if(op==='meta'){
+ if(typeof p?.map!=='string'||p.map.length>80||typeof p?.mode!=='string'||p.mode.length>32)return bad('نقشه نامعتبر است')
+ let rows=(await q('SELECT teams FROM samples WHERE map=? AND mode=? AND stamp>? ORDER BY stamp DESC LIMIT 500',p.map,p.mode,now-604800000).all()).results
+ let counts=Object.create(null)
+ for(let row of rows)JSON.parse(row.teams).forEach((team,i)=>team.forEach(name=>{let v=counts[name]??=[0,0];v[0]+=1-i;v[1]++}))
+ return reply({size:rows.length,counts})
+}
 if(op==='arena'){
 let {cmd='list',cup,team,slot,win,rev,room}=p||{}
 let clean=t=>typeof t==='string'&&t.trim()&&t.length<=24&&!/[<>\u202a-\u202e]/.test(t)
@@ -72,6 +94,8 @@ if(op==='events')return reply({items:Array.isArray(v)?v:v.items||[]})
 if(op==='club')return reply({tag:v.tag,name:v.name,cups:v.requiredTrophies||0,members:v.members?.length||0,total:v.trophies})
 if(op==='iran')return reply({items:v.items.slice(0,50).map(x=>({name:x.name,tag:x.tag,cups:x.trophies}))})
 let battles=await get(path+'/battlelog').catch(()=>null)
+let work=sample(battles,id,q,e.DB,now).catch(()=>{})
+if(ctx?.waitUntil)ctx.waitUntil(work);else await work
 return reply({name:v.name,tag:v.tag,cups:v.trophies,peak:v.highestTrophies,club:v.club?.name||'',wins:v['3vs3Victories'],solo:v.soloVictories,duo:v.duoVictories,brawlers:(v.brawlers||[]).sort((a,b)=>b.trophies-a.trophies).slice(0,5).map(x=>({name:x.name,cups:x.trophies})),matches:battles?.items?.slice(0,10).map(x=>({mode:x.event.mode,map:x.event.map,result:x.battle.result,rank:x.battle.rank,change:x.battle.trophyChange}))||[]})
 }catch(err){return bad(err.message==='403'?'مجوز کلید یا IP خروجی را بررسی کن':err.message==='404'?'نتیجه پیدا نشد':'آمار بازی فعلاً در دسترس نیست')}
 }
@@ -88,6 +112,6 @@ else if(op==='ban'&&mod)await e.DB.batch([q('INSERT OR IGNORE INTO bans SELECT o
 else if(op!=='list'&&op!=='admin')return bad('دسترسی ندارید')
 if(op==='admin'&&!mod)return bad('رمز مدیریت درست نیست')
 let rows=(await q('SELECT posts.*, (SELECT count(*) FROM kudos WHERE kudos.owner=posts.owner) AS likes, (SELECT count(*) FROM flags WHERE flags.id=posts.id) AS reports FROM posts WHERE expires>? ORDER BY '+(mod?'reports DESC,':'') +" (expires-CASE WHEN json_extract(body,'$.kind')='club' THEN 604800000 ELSE 1800000 END) DESC LIMIT 200",now).all()).results
-return reply({version:'1.3',posts:rows.map(r=>({...JSON.parse(r.body),id:r.id,likes:r.likes,mine:r.owner===me,author:r.owner.slice(0,20),expires:r.expires,reports:mod?r.reports:0})),telegram:e.TELEGRAM||'arzyn09',donate:e.DONATE||'https://daramet.com/Random_bs',fund:{goal:Number(e.FUND_GOAL),raised:Number(e.FUND_RAISED),count:Number(e.FUND_COUNT),updated:e.FUND_UPDATED||''}})
+return reply({version:'1.3.1',posts:rows.map(r=>({...JSON.parse(r.body),id:r.id,likes:r.likes,mine:r.owner===me,author:r.owner.slice(0,20),expires:r.expires,reports:mod?r.reports:0})),telegram:e.TELEGRAM||'arzyn09',donate:e.DONATE||'https://daramet.com/Random_bs',fund:{goal:Number(e.FUND_GOAL),raised:Number(e.FUND_RAISED),count:Number(e.FUND_COUNT),updated:e.FUND_UPDATED||''}})
 }catch{return bad('خطای سرور یا پایگاه داده')}
 }}

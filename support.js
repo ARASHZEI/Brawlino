@@ -29,7 +29,7 @@ function supportView() {
       <h3>با نظرت هم می‌تونی کمک کنی</h3>
       <p>کدوم بخش رو بهتر کنیم؟ پیشنهادت رو مستقیم برای من بفرست.</p>
       <a class="supContact" href="https://t.me/arzyn09"><b>آرش زینلی</b><bdi dir="ltr">@arzyn09 ↗</bdi></a>
-      <small>سازنده براولینو · نسخه ۱.۳</small>
+      <small>سازنده براولینو · نسخه ۱.۳.۱</small>
     </section>
     <footer>براولینو یک برنامه هواداری غیررسمی است و تأیید Supercell را ندارد. <a href="https://supercell.com/en/fan-content-policy/">سیاست محتوای هواداری Supercell ↗</a></footer>
   </div>`
