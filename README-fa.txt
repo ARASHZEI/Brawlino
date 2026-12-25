@@ -1,4 +1,4 @@
-تیم‌یار ۱.۱ | نسخه آزمایشی
+براولینو ۱.۱.۱ | نسخه آزمایشی با سرور ثابت teamyar-community.arzyndev.workers.dev و کد سرور ۱.۱ قبلی. نیازی به استقرار مجدد نیست.
 راهنمای راه‌اندازی در Cloudflare-1.1.html است. برای بازسازی راهنما پس از تغییرات سرور از python3 guide.py استفاده کنید.
 تصاویر هواداری Supercell از https://cdn.brawlify.com/brawlers/borderless/ با نام‌های موجود در portraits دریافت شده‌اند. https://supercell.com/en/fan-content-policy/
 هدف و نمودار محلی‌اند. آمار بازی و رتبه ایران به تنظیمات سرور وابسته‌اند.
