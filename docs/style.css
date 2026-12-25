@@ -162,3 +162,6 @@ summary:focus-visible{outline:2px solid currentColor}
 .support{padding-top:36px}
 }
 .community-grid p,.participation p{color:var(--muted);font-size:14px}
+
+.download-btn span{font-size:22px;line-height:1}
+.download-access{display:inline-block;margin-top:3px}
