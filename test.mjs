@@ -1,0 +1,17 @@
+import {DatabaseSync} from 'node:sqlite'
+import {readFileSync} from 'node:fs'
+import worker from './worker.mjs'
+import assert from 'node:assert/strict'
+let db=new DatabaseSync(':memory:')
+db.exec(readFileSync('schema.sql','utf8'))
+let DB={prepare(sql){let s=db.prepare(sql),a=[];return {bind(...x){a=x;return this},run:()=>s.run(...a),first:()=>s.get(...a),all:()=>({results:s.all(...a)})}},batch:arr=>arr.map(x=>x.run())}
+async function run(op,key='a',id,admin){return (await worker.fetch(new Request('https://localhost',{method:'POST',headers:{Authorization:'Bearer '+key.repeat(64)},body:JSON.stringify({op,id,admin,p:{kind:'team',name:'test',tag:'#PPPP',cups:120,mode:'رنک',goal:'تمرین'}})}),{DB,ADMIN:'test'})).json()}
+let r=await run('post');assert(r.posts[0].mine)
+let id=r.posts[0].id
+assert.equal((await run('remove','b',id)).posts.length,1)
+await run('flag','b',id)
+assert.equal((await run('admin','b',id,'test')).posts[0].reports,1)
+assert((await run('admin','b',id,'bad')).error)
+assert.equal((await run('ban','b',id,'test')).posts.length,0)
+assert((await run('post')).error)
+console.log('server OK')

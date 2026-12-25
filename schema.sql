@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS posts(id TEXT PRIMARY KEY, owner TEXT, body TEXT, expires INTEGER);
+CREATE INDEX IF NOT EXISTS recent ON posts(expires);
+CREATE UNIQUE INDEX IF NOT EXISTS pertype ON posts(owner,json_extract(body,'$.kind'));
+CREATE TABLE IF NOT EXISTS flags(id TEXT, reporter TEXT, PRIMARY KEY(id,reporter));
+CREATE TABLE IF NOT EXISTS bans(owner TEXT PRIMARY KEY);

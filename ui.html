@@ -1,0 +1,65 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>تیم‌یار</title>
+<style>
+@font-face{font-family:v;src:url(data:font/woff2;base64,FONTDATA)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:auto;max-width:560px;background:#10121f;color:#fafaff;font:15px/1.8 v,sans-serif;padding:18px 17px 106px}button,input,select,a{font:inherit;color:inherit;background:#232639;border:0;border-radius:13px;padding:10px 14px;cursor:pointer;text-decoration:none}input,select,.full,a{display:block;width:100%;margin:7px 0 16px;text-align:center}input,select{text-align:start;border:1px solid #393d55}button:active{transform:scale(.97)}button:disabled{opacity:.55}header,.row,nav,.chips{display:flex;align-items:center;gap:9px}header,.row{justify-content:space-between}header b{font-size:23px}header button,.chips button,.small{font-size:13px;padding:7px 12px}header{margin-bottom:20px}small,.muted{color:#afb6d1;font-size:13px}h2,h3,p{margin:8px 0}h2{font-size:22px}.lime,.on{background:#cbfb68;color:#171c22;font-weight:bold}.hero{background:linear-gradient(115deg,#4933b6,#7744ef 65%,#8d5fff);border-radius:24px;padding:19px;position:relative;overflow:hidden;isolation:isolate}.hero h2{margin:0}.hero p{margin:1px 0 15px;font-size:13px}.hero:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(120deg,transparent 0 25px,#ffffff0b 26px 28px);z-index:-2}.art{position:absolute;width:136px;height:136px;left:-10px;bottom:-6px;transform:rotate(-15deg);background:linear-gradient(130deg,#fffed6,#cdff6d 48%,#84bd26 49%,#edffad);clip-path:polygon(47% 0,58% 32%,98% 28%,71% 54%,89% 92%,51% 74%,17% 100%,24% 60%,0 40%,34% 35%);z-index:-1}.art:after{content:"";position:absolute;top:44%;left:29%;background:#272046;width:43%;height:13%;border-radius:40px;box-shadow:0 4px #a4d93c}.chips{overflow:auto;padding:13px 0;white-space:nowrap;scrollbar-width:none}.card{padding:16px;background:#1a1d30;border:1px solid #2c3047;border-radius:20px;margin:0 0 12px;overflow-wrap:anywhere}.avatar{display:grid;place-items:center;width:45px;height:45px;border-radius:16px;font:bold 22px v;background:linear-gradient(140deg,#ae91ff,#5638b8);color:white}.grow{flex:1;min-width:0}.tag{color:#c6a9ff;font-size:13px}.card .row+.row{margin-top:13px;border-top:1px solid #30334a;padding-top:12px}nav{background:#191c2ef5;position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:560px;border-top:1px solid #34374d;padding:9px 5px 13px}nav button{background:none;color:#a6aec7;flex:1;padding:2px;font-size:12px}nav i{display:block;font:24px/1.3 sans-serif}.active{color:#cafd6c}#toast{position:fixed;bottom:92px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;background:#ebedff;color:#181827;border-radius:15px;padding:10px 18px;z-index:5}.danger{color:#ff9ea9}.center{text-align:center}.big{font-size:45px}.gap{margin-top:21px}bdi{unicode-bidi:isolate}label{color:#c9cde0}
+</style><header><b>تیم‌یار <span style="color:#caff63">✦</span></b><button onclick="go('settings')" id="status"></button></header><main id="root"></main><nav id="nav"></nav><div hidden id="toast"></div>
+<script>
+const $=id=>document.getElementById(id),L=localStorage,esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),fa=n=>n.toLocaleString('fa-IR'),read=(k,d)=>JSON.parse(L[k]||JSON.stringify(d)),save=(k,v)=>L[k]=JSON.stringify(v)
+let url=L.endpoint||'',profile=read('player',{}),hidden=read('blocked',[]),page='team',kind='team',filter='همه',selected,admin='',data={},timer,busy=false
+const modes=['رنک','براول بال','ناک‌اوت','جم گرَب','سایر'],goals=['کاپ‌گیری','تفریحی','رقابتی','تمرین'],tabs={team:['◈','هم‌تیمی'],club:['♜','کلن‌ها'],profile:['◎','پروفایل'],about:['♡','حمایت']}
+const demo=read('sample', ['آریا','Nika','پارسا','آذرخش','شاهین'].map((name,i)=>({name,id:i,author:i,kind:i<3?'team':'club',mode:i<3?modes[i]:'جذب عضو',goal:goals[i%4],cups:[42500,28300,36000,12000,25000][i],tag:['#PYLQG','#2R9JP','#GVUPQ','#VYYPG','#9PUPR'][i],expires:Date.now()+(i<3?26-i*6:9000)*60000})))
+function msg(t){$('toast').hidden=false;$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3200)}
+async function call(op='list',p,id,target=url){
+if(busy)return false;busy=true
+try{if(!target){
+let a=read('sample',demo)
+if(op==='post'){a=a.filter(x=>!x.mine||x.kind!==p.kind);a.unshift({...p,mine:true,id:Date.now(),author:'local',expires:Date.now()+(p.kind==='club'?604800000:1800000)})}
+if(op==='remove'||op==='ban')a=a.filter(x=>x.id!==id)
+if(op==='flag')a.find(x=>x.id===id).reports=1
+save('sample',a);data={posts:a};return true}
+let key='token:'+target
+if(!L[key])L[key]=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('')
+let res=await fetch(target,{method:'POST',headers:{Authorization:'Bearer '+L[key],'Content-Type':'application/json'},body:JSON.stringify({op,p,id,admin:target===url?admin:''}),signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined})
+let result=await res.json();if(result.error)throw Error(result.error)
+if(!Array.isArray(result.posts))throw Error()
+data=result;return true
+}catch(e){msg(e.message&&/[آ-ی]/.test(e.message)?e.message:'اتصال برقرار نشد؛ آدرس و اینترنت را بررسی کن');return false}finally{busy=false}}
+function go(s){if(page==='admin'&&s!=='admin')admin='';page=s;if(['team','club'].includes(s)){kind=s;filter='همه'}render();scrollTo(0,0)}
+function back(){if(page==='team')return false;go(['new','detail'].includes(page)?kind:'team');return true}
+function options(a,v){return a.map(t=>'<option '+(t===v?'selected':'')+'>'+t+'</option>').join('')}
+function fields(p){return '<label>نام نمایشی<input id="name" maxlength="24" required value="'+esc(p.name||'')+'"></label><label>تگ بازیکن<input dir="ltr" id="tag" placeholder="#2PYLQ" required maxlength="16" value="'+esc(p.tag||'')+'"></label><label>تعداد کاپ<input type="number" id="cups" required min="0" max="999999" value="'+(p.cups||0)+'"></label>'}
+function card(x,i,detail=false){return `<section class="card"><div class="row"><div class="avatar" style="filter:hue-rotate(${i*53}deg)">${esc(x.name.slice(0,1))}</div><div class="grow"><bdi><b>${esc(x.name)}</b></bdi> ${x.mine?' · من':''}<br><small>${x.kind==='club'?'حداقل ':''}${fa(x.cups)} کاپ</small></div><span class="tag">${esc(x.mode)}</span></div><div class="row"><small>${esc(x.goal)} · ${x.kind==='club'?fa(Math.ceil((x.expires-Date.now())/86400000))+' روز':fa(Math.ceil((x.expires-Date.now())/60000))+' دقیقه'} مانده</small>${detail?'':`<button class="small" onclick="selected=data.posts[${i}];go('detail')">مشاهده ‹</button>`}</div></section>`}
+function render(){
+$('status').textContent=url?'تنظیمات اتصال ⚙':'حالت آزمایشی ⚙'
+$('nav').innerHTML=Object.entries(tabs).map(([k,a])=>`<button class="${page===k?'active':''}" onclick="go('${k}')"><i>${a[0]}</i>${a[1]}</button>`).join('')
+let team=kind==='team',s='',posts=data.posts||[],x=selected
+if(page===kind){
+s=`<div class="hero"><div class="art"></div><h2>${team?'پایه‌ی بازی هستی؟':'کلنت رو پیدا کن'}</h2><p>${team?'برای بازی بعدی تیم بساز':'با بازیکن‌های ایرانی همراه شو'}</p><button class="lime" onclick="go('new')">＋ ${team?'ثبت درخواست':'معرفی کلن'}</button></div><div class="row gap"><h3>${team?'آماده‌ی بازی':'کلن‌های عضوگیر'}</h3><button class="small" onclick="refresh()">↻ تازه‌سازی</button></div><div class="chips">${['همه',...(team?modes:goals)].map(t=>`<button class="${filter===t?'on':''}" onclick="filter='${t}';render()">${t}</button>`).join('')}</div>`
+if(!url)s+='<small>داده‌های نمونه · فقط روی این دستگاه</small>'
+s+=posts.map((a,i)=>a.kind===kind&&a.expires>Date.now()&&!hidden.includes(a.author)&&(filter==='همه'||filter===(team?a.mode:a.goal))?card(a,i):'').join('')||'<p class="card">آگهی فعالی پیدا نشد.</p>'
+}else{
+s='<button class="small" onclick="back()">→ بازگشت</button>'
+if(page==='new'||page==='profile'){
+let edit=page==='profile'
+s+=`<h2>${edit?'پروفایل من':team?'درخواست هم‌تیمی':'معرفی کلن'}</h2><form onsubmit="submitAd(event)">${edit||team?fields(profile):fields({}).replace('نام نمایشی','نام کلن').replace('بازیکن','کلن').replace('تعداد','حداقل')}${edit?'':(team?'<label>مود بازی<select id="mode">'+options(modes)+'</select></label>':'')+'<label>هدف<select id="goal">'+options(goals)+'</select></label><small>نام، تگ و کاپ عمومی می‌شوند. آگهی جدید جای قبلی را می‌گیرد و '+(team?'۳۰ دقیقه':'۷ روز')+' اعتبار دارد.</small>'}<button class="lime full">${edit?'ذخیره پروفایل':url?'انتشار آگهی':'ثبت آزمایشی'}</button></form>`
+if(edit)s+='<div class="card">تگ تأییدنشده است. پروفایل روی همین دستگاه ذخیره می‌شود. با پاک کردن داده‌ها، دسترسی به آگهی‌ها از بین می‌رود.</div><button class="full" onclick="go(\'settings\')">تنظیمات و مدیریت</button>'
+}
+if(page==='detail')s+='<h2>جزئیات آگهی</h2>'+card(x,0,true)+'<p>تگ '+(team?'بازیکن':'کلن')+' · تأییدنشده</p><input dir="ltr" readonly id="copy" onclick="this.select()" value="'+esc(x.tag)+'"><button class="lime full" onclick="copyTag()">کپی تگ برای جست‌وجو در بازی</button>'+(x.mine?'<button class="full danger" onclick="act(\'remove\')">حذف آگهی من</button>':'<button class="full" onclick="act(\'flag\')">گزارش تخلف</button><button class="full danger" onclick="hidden.push(selected.author);save(\'blocked\',hidden);back()">مسدود کردن در این دستگاه</button>')
+if(page==='about')s+=`<div class="hero center gap"><div class="big">♡</div><h2>حمایت از تیم‌یار</h2><p>برای تأمین هزینه‌های سرور و توسعه برنامه</p></div><p>حمایت کاملاً اختیاری است و هیچ قابلیت یا امتیاز ویژه‌ای به همراه ندارد.</p>${/^https:\/\/[^\s]+$/.test(data.donate)?'<a class="lime" href="'+esc(data.donate)+'">حمایت مالی</a>':'<button class="full" disabled>لینک حمایت هنوز تنظیم نشده</button>'}<div class="card"><h3>آرش زینلی</h3>سازنده‌ی تیم‌یار · نسخه ۱.۰${/^[a-zA-Z0-9_]{5,32}$/.test(data.telegram)?'<a href="https://t.me/'+data.telegram+'">تلگرام سازنده · @'+data.telegram+'</a>':'<p class="muted">آیدی تلگرام هنوز ثبت نشده</p>'}</div><small>این برنامه هواداری غیررسمی است و تأیید Supercell را ندارد.</small><a href="https://supercell.com/en/fan-content-policy/">سیاست محتوای هواداری</a>`
+if(page==='settings')s+=`<h2>اتصال به سرور</h2><small>فقط آدرس Worker سازنده را وارد کن.</small><input id="endpoint" dir="ltr" placeholder="https://…workers.dev" value="${esc(url)}"><button class="full lime" onclick="connect()">بررسی و اتصال</button><button class="full" onclick="connect(true)">حالت آزمایشی</button><button class="full" onclick="hidden=[];save('blocked',[]);msg('فهرست پاک شد')">رفع مسدودی همه</button><h3>مدیریت گزارش‌ها</h3>${url?'<input type="password" id="pw" placeholder="رمز مدیر">':''}<button class="full" onclick="login()">${url?'ورود مدیر':'مشاهده مدیریت آزمایشی'}</button>`
+if(page==='admin')s+='<h2>گزارش‌ها</h2>'+(posts.map((a,i)=>a.reports?card(a,i,true)+`<div class="row"><small>${fa(a.reports)} گزارش</small><button onclick="act('remove',${i})">حذف</button><button class="danger" onclick="act('ban',${i})">مسدودسازی</button></div>`:'').join('')||'گزارشی وجود ندارد.')
+}
+$('root').innerHTML=s
+}
+async function refresh(){if(await call()){render();msg('به‌روز شد')}}
+async function login(){if(busy)return;admin=url?$('pw').value:'';if(await call('admin'))go('admin');else admin=''}
+async function act(op,i){if(await call(op,null,(i===undefined?selected:data.posts[i]).id)){msg(op==='flag'?'گزارش ثبت شد':'انجام شد');if(page==='admin')render();else back()}}
+async function connect(reset){let t=reset?'':$('endpoint').value.trim().replace(/\/$/,'');if(!reset&&!/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(t))return msg('آدرس workers.dev معتبر وارد کن');if(await call('list',null,null,t)){url=L.endpoint=t;go('team');msg(url?'اتصال برقرار شد':'حالت آزمایشی')}}
+function copyTag(){$('copy').select();msg(document.execCommand('copy')?'کپی شد':'تگ را لمس و کپی کن')}
+async function submitAd(ev){ev.preventDefault();let p={name:$('name').value.trim(),tag:'#'+$('tag').value.trim().toUpperCase().replace(/^#/,'').replace(/O/g,'0'),cups:+$('cups').value}
+if(!p.name||!/^#[0289PYLQGRJCUV]{3,15}$/.test(p.tag))return msg('نام و تگ بازی را بررسی کن')
+if(page==='profile'||kind==='team'){profile=p;save('player',p)}
+if(page==='profile')return msg('پروفایل ذخیره شد')
+if(await call('post',{...p,kind,mode:kind==='team'?$('mode').value:'جذب عضو',goal:$('goal').value}))go(kind)}
+render();call().then(()=>render())
+</script></html>
