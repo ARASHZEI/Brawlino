@@ -13,7 +13,7 @@ function metaInfo(m){
  load13(m)
  let v=recent13.get(m?.source)
  if(!v)return ''
- return '<div class="row"><small>'+(v.pending?'در حال بررسی متا…':v.error?'متای سرور در دسترس نیست':fa(v.size)+' نبرد ۳×۳ در ۷ روز · حداقل ۳۰ حضور برای هر براولر')+'</small><button onclick="load13(mapData[currentMap],true);render()">↻</button></div>'
+ return '<div class="row"><small>'+(v.pending?'در حال بررسی متا…':v.error?'متای سرور در دسترس نیست':fa(v.size)+' نبرد ۳×۳ در ۷ روز · حداقل ۳۰ حضور برای هر براولر')+'</small><button onclick="load13(mapData[currentMap],true);render()">'+ico('refresh-cw')+'</button></div>'
 }
 function blend13(m,n){
  let base=m?.stats[n],v=recent13.get(m?.source),a=v?.counts?.[n.toUpperCase()]

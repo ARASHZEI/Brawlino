@@ -8,3 +8,5 @@ CREATE INDEX IF NOT EXISTS cups_date ON cups(created);
 CREATE TABLE IF NOT EXISTS kudos(owner TEXT, voter TEXT,PRIMARY KEY(owner,voter));
 CREATE TABLE IF NOT EXISTS samples(map TEXT,mode TEXT,stamp INTEGER,teams TEXT,PRIMARY KEY(map,mode,stamp,teams));
 CREATE INDEX IF NOT EXISTS samples_age ON samples(stamp);
+
+CREATE TABLE IF NOT EXISTS snapshots(k TEXT PRIMARY KEY, ts INTEGER, body TEXT);

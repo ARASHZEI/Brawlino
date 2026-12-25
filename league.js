@@ -12,11 +12,6 @@ function lobby(r){return roomRE.test(r)?`<div class="room"><a href="https://link
 function copyRoom(r){let n=document.createElement('textarea');n.value=r;n.style.position='fixed';n.style.top='0';document.body.appendChild(n);n.select();let ok=document.execCommand('copy');n.remove();msg(ok?'کد تیم کپی شد':r)}
 function lobbyForm(){return '<label>دعوت به لابی (اختیاری)<input id="room" dir="ltr" maxlength="500" placeholder="X…  /  https://link.brawlstars.com/…" oninput="roomHint(this)"></label><small id="roomHint">کد تیم یا پیام دعوت بازی را بچسبان. کد عمومی می‌شود.</small>'}
 function roomHint(el){let code=roomCode(el.value);$('roomHint').textContent=code===null?'فقط لینک رسمی لابی یا کد تیم با X پذیرفته می‌شود.':code?'قالب درست است · '+code+' · اعتبار لابی داخل بازی بررسی می‌شود.':'اختیاری'}
-function passport(v){
- if(!v?.tag)return ''
- let best=v.brawlers?.[0],name=best?.name||'',hero=face(name)
- return `<section class="passport"><div class="row"><div class="grow"><small dir="ltr">${esc(v.tag)}</small><h2><bdi>${esc(v.name)}</bdi></h2><span dir="auto">${esc(v.club||'بدون کلن')}</span></div><div class="star">${hero||'<img class="avatar" src="'+pics[1]+'" alt="">'}<small dir="ltr">${esc(name)}</small></div></div><div class="nums">${statbox(v.cups,'کاپ')+statbox(v.peak,'رکورد')+statbox(v.wins,'برد ۳×۳')}</div><div class="lineup">${(v.brawlers||[]).map(b=>'<div>'+face(b.name)+'<small>'+fa(b.cups)+'</small></div>').join('')}</div></section>`
-}
 let cups=[],cupId='',arenaState='در حال دریافت…',working=false,league=false
 function arenaOpen(){go('arena');arena()}
 async function arena(cmd='list',args={}){

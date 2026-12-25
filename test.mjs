@@ -55,3 +55,20 @@ assert.deepEqual(liveData.counts.SPIKE,[1,1])
 assert.deepEqual(liveData.counts.GALE,[0,1])
 assert(!JSON.stringify(liveData).includes('#PPP'))
 console.log('meta ok')
+let hits=0
+globalThis.fetch=async u=>{
+ hits++
+ if(u.includes('brawlapi.com'))return Response.json({list:[{name:'New',id:16000999,released:true,class:{name:'Tank'}}]})
+ if(u.includes('rankings'))return new Response('',{status:429})
+ return Response.json({tag:'#PPP',name:'test',trophies:12,rankedRank:20,rankedRankName:'MASTERS II',rankedElo:10600,highestAllTimeRankedRank:21,highestAllTimeRankedElo:12000})
+}
+assert.equal((await lookup('iran')).items[0].cups,13)
+assert.equal(hits,0)
+db.exec("UPDATE snapshots SET ts=ts-700000 WHERE k='iran'")
+assert((await lookup('iran')).stale)
+let both=await Promise.all([lookup('roster'),lookup('roster')])
+assert.equal(hits,2)
+assert.equal(both[0].list[0][1],'New')
+let player14=await lookup('player','#PPP')
+assert.deepEqual([player14.rank,player14.elo,player14.bestRank,player14.bestElo],[20,10600,21,12000])
+console.log('rank, roster, cache & 429 fallback OK')

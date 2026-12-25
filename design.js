@@ -13,21 +13,21 @@ ${team?`<div class="arenaLinks"><button onclick="arenaOpen()">${ico('trophy')} �
 }
 function summary(){
 let m=mine?.tag===profile.tag?mine:null
-return `<button class="quick" onclick="section=0;go('stats')">${ico('chart-no-axes-column')}<span><bdi>${esc(profile.name)}</bdi><small>${fa(profile.cups)} کاپ · ${esc(m?.club||'مسیر پیشرفت من')}</small></span>${ico('chevron-left')}</button>`
+return `<button class="quick" onclick="section=0;go('stats')">${badge(m)||ico('chart-no-axes-column')}<span><bdi>${esc(profile.name)}</bdi><small>${m?.elo!=null?fa(m.elo)+' رنکد · ':''}${ico('trophy')}${fa(profile.cups)} کاپ · ${esc(m?.club||'مسیر پیشرفت من')}</small></span>${ico('chevron-left')}</button>`
 }
 function fetchBox(club=false){
 return `<div class="card"><label>تگ ${club?'کلن':'بازیکن'}<input id="apiTag" dir="ltr" maxlength="16" placeholder="#2PPY" value="${club?'':esc(profile.tag||'')}"></label><button type="button" class="full lime" onclick="fillGame(${club})">${ico('refresh-cw')} ${club?'دریافت نام و حداقل کاپ':'دریافت از بازی'}</button><small id="fetchNote">${club?'نیازمند سرور ۱.۲':'تگ را از بازی کپی کن. نتیجه نبردهای ۳×۳ بدون نام یا تگ در آمار هفتگی درفت به کار می‌رود.'}</small></div>`
 }
-async function requestPlayer(tag,op='player'){
+async function requestPlayer(tag,op='player',force=false){
 if(!url)throw Error('حالت آزمایشی فعال است')
 if(!/^#[0289PYLQGRJCUV]{3,15}$/.test(tag))throw Error('تگ بازی را بررسی کن')
-let r=await (await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+L['token:'+url],'Content-Type':'application/json'},body:JSON.stringify({op,id:tag}),signal:AbortSignal.timeout?AbortSignal.timeout(18000):undefined})).json()
+let r=await stats14(op,tag,force)
 if(r.error)throw Error(op==='club'&&r.error==='دسترسی ندارید'?'کد Worker را به نسخه ۱.۲ ارتقا بده':r.error)
 if(r.tag!==tag||typeof r.name!=='string'||!Number.isInteger(r.cups))throw Error('پاسخ بازی ناقص است')
 return r
 }
 function remember(v){
-mine={...v,saved:Date.now()};save('mine12',mine)
+mine={...v,v14:true,saved:Date.now()};save('mine12',mine)
 profile={tag:v.tag,name:v.name,cups:v.cups};save('player',profile);record(profile);head()
 }
 function reason(e){return /[آ-ی]/.test(e.message)?e.message:'دریافت انجام نشد. اینترنت را بررسی کن.'}
@@ -45,8 +45,8 @@ n.textContent=club?fa(v.members)+' عضو · '+fa(v.total||0)+' کاپ کل':'ا
 }catch(e){n.textContent=reason(e)}finally{loadingStats=false}}
 async function syncMe(force=false){
 let tag=profile.tag
-if(!tag||!url||!force&&(mine?.tag!==tag||Date.now()-mine.saved<900000))return
-try{let v=await requestPlayer(tag);if(profile.tag!==tag||!url)return
+if(!tag||!url||!force&&(mine?.tag!==tag||mine.v14&&Date.now()-mine.saved<900000))return
+try{let v=await requestPlayer(tag,'player',force);if(profile.tag!==tag||!url)return
 remember(v);if(force){live=v;msg('اطلاعات به‌روز شد')}
 if((page==='stats'&&section===0&&!$('target')?.matches(':focus'))||page===kind)render()
 }catch(e){if(force)msg(reason(e))}}
@@ -55,7 +55,7 @@ let p=mine?.tag===profile.tag?mine:null
 if(!p)return '<button class="full lime" onclick="go(\'profile\')">اول پروفایل را از بازی دریافت کن</button>'
 let h=`<label>تگ بازیکن دوم<input id="other" dir="ltr" value="${esc(rival?.tag||'')}" placeholder="#2PPY"></label><button class="lime full" onclick="compareNow()">مقایسه با من</button>`
 if(!rival)return h
-return h+'<div class="card"><div class="row"><bdi>'+esc(p.name)+'</bdi><small>در برابر</small><bdi>'+esc(rival.name)+'</bdi></div>'+Object.entries({cups:'کاپ',peak:'رکورد کاپ',wins:'برد تیمی',solo:'برد انفرادی',duo:'برد دونفره'}).map(([k,t])=>`<div class="row duel"><b class="${p[k]>rival[k]?'win':''}">${fa(p[k]||0)}</b><small>${t}</small><b class="${p[k]<rival[k]?'win':''}">${fa(rival[k]||0)}</b></div>`).join('')+'</div>'
+return h+'<div class="card"><div class="row"><bdi>'+esc(p.name)+'</bdi><small>در برابر</small><bdi>'+esc(rival.name)+'</bdi></div>'+Object.entries({elo:'رنکد',bestElo:'رکورد رنکد',cups:'کاپ',peak:'رکورد کاپ',wins:'برد تیمی',solo:'برد انفرادی',duo:'برد دونفره'}).map(([k,t])=>`<div class="row duel"><b class="${p[k]>rival[k]?'win':''}">${k==='elo'||k==='bestElo'?badge(p,k==='bestElo'):''}${p[k]==null?'—':fa(p[k])}</b><small>${t}</small><b class="${p[k]<rival[k]?'win':''}">${k==='elo'||k==='bestElo'?badge(rival,k==='bestElo'):''}${rival[k]==null?'—':fa(rival[k])}</b></div>`).join('')+'</div>'
 }
 async function compareNow(){
 let id=tagOf($('other').value)
@@ -68,4 +68,4 @@ let a=v.matches.filter(x=>['victory','defeat','draw'].includes(x.result)),w=a.fi
 return '<div class="card"><b>عملکرد اخیر</b><p>'+ (a.length?fa(w)+' برد از '+fa(a.length)+' نبرد دارای نتیجه · '+fa(Math.round(w*100/a.length))+'٪ برد':'نتیجه تیمی در دسترس نیست')+'</p><small>آخرین دریافت روی گوشی · '+new Date(v.saved).toLocaleString('fa-IR')+'</small><button class="full" onclick="live=mine;section=1;render()">نبردها و براولرها</button></div>'
 }
 const faces=FACEPACK
-function face(n){let id=bcRoster[bcNames.find(t=>t.toUpperCase()===n.toUpperCase())]?.[0];return faces[id]?'<img class="avatar" alt="" src="'+faces[id]+'">':''}
+

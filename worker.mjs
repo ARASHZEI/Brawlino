@@ -14,12 +14,13 @@ for(let {event,battle:b,battleTime:time} of (log?.items||[]).slice(0,12)){
 if(rows.length)await db.batch([...rows,q('DELETE FROM samples WHERE stamp<?',now-604800000)])
 }
 let ready=false
-const schema=["CREATE TABLE IF NOT EXISTS posts(id TEXT PRIMARY KEY, owner TEXT, body TEXT, expires INTEGER);", "CREATE INDEX IF NOT EXISTS recent ON posts(expires);", "CREATE UNIQUE INDEX IF NOT EXISTS pertype ON posts(owner,json_extract(body,'$.kind'));", "CREATE TABLE IF NOT EXISTS flags(id TEXT, reporter TEXT, PRIMARY KEY(id,reporter));", "CREATE TABLE IF NOT EXISTS bans(owner TEXT PRIMARY KEY);", "CREATE TABLE IF NOT EXISTS cups(id TEXT PRIMARY KEY,host TEXT UNIQUE,created INTEGER,rev INTEGER,body TEXT);", "CREATE INDEX IF NOT EXISTS cups_date ON cups(created);", "CREATE TABLE IF NOT EXISTS kudos(owner TEXT, voter TEXT,PRIMARY KEY(owner,voter));", "CREATE TABLE IF NOT EXISTS samples(map TEXT,mode TEXT,stamp INTEGER,teams TEXT,PRIMARY KEY(map,mode,stamp,teams));", "CREATE INDEX IF NOT EXISTS samples_age ON samples(stamp);"]
+const pending=new Map(), limits=new Map()
+const schema=["CREATE TABLE IF NOT EXISTS snapshots(k TEXT PRIMARY KEY, ts INTEGER, body TEXT);","CREATE TABLE IF NOT EXISTS posts(id TEXT PRIMARY KEY, owner TEXT, body TEXT, expires INTEGER);", "CREATE INDEX IF NOT EXISTS recent ON posts(expires);", "CREATE UNIQUE INDEX IF NOT EXISTS pertype ON posts(owner,json_extract(body,'$.kind'));", "CREATE TABLE IF NOT EXISTS flags(id TEXT, reporter TEXT, PRIMARY KEY(id,reporter));", "CREATE TABLE IF NOT EXISTS bans(owner TEXT PRIMARY KEY);", "CREATE TABLE IF NOT EXISTS cups(id TEXT PRIMARY KEY,host TEXT UNIQUE,created INTEGER,rev INTEGER,body TEXT);", "CREATE INDEX IF NOT EXISTS cups_date ON cups(created);", "CREATE TABLE IF NOT EXISTS kudos(owner TEXT, voter TEXT,PRIMARY KEY(owner,voter));", "CREATE TABLE IF NOT EXISTS samples(map TEXT,mode TEXT,stamp INTEGER,teams TEXT,PRIMARY KEY(map,mode,stamp,teams));", "CREATE INDEX IF NOT EXISTS samples_age ON samples(stamp);"]
 export default {async fetch(req,e,ctx){
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type,Authorization','Access-Control-Allow-Methods':'POST,OPTIONS','Cache-Control':'no-store'}
 const reply=o=>Response.json(o,{headers}),bad=error=>reply({error})
 if(req.method==='OPTIONS')return new Response(null,{headers})
-if(req.method==='GET')return reply({version:'1.3.1',database:!!e.DB,stats:!!e.BS_TOKEN})
+if(req.method==='GET')return reply({version:'1.4',database:!!e.DB,stats:!!e.BS_TOKEN})
 if(req.method!=='POST'||Number(req.headers.get('content-length'))>4096)return bad('درخواست نامعتبر')
 try{
 if(!e.DB)return bad('اتصال D1 با نام DB را تنظیم کن')
@@ -75,35 +76,66 @@ let rows=(await q('SELECT * FROM cups WHERE created>? ORDER BY created DESC LIMI
 return reply({cups:rows.map(r=>{let c=JSON.parse(r.body)
 return {...c,id:r.id,rev:r.rev,host:r.host===me||mod,teams:c.teams.map(t=>({tag:t.tag,name:t.name,mine:t.owner===me}))}})})
 }
-if(['player','iran','club','events'].includes(op)){
-if(!e.BS_TOKEN)return bad('کلید آمار روی سرور تنظیم نشده است')
+if(['player','iran','club','events','roster'].includes(op)){
+if(!e.BS_TOKEN&&op!=='roster')return bad('کلید آمار روی سرور تنظیم نشده است')
 const base=e.USE_ROYALE==='yes'?'https://bsproxy.royaleapi.dev/v1':'https://api.brawlstars.com/v1'
 if(['player','club'].includes(op)&&!/^#[0289PYLQGRJCUV]{3,15}$/.test(id))return bad('تگ معتبر وارد کن')
-const path=op==='events'?'/events/rotation':op==='club'?'/clubs/'+encodeURIComponent(id):op==='iran'?'/rankings/IR/players?limit=50':'/players/'+encodeURIComponent(id)
+const path=op==='roster'?'/roster':op==='events'?'/events/rotation':op==='club'?'/clubs/'+encodeURIComponent(id):op==='iran'?'/rankings/IR/players?limit=50':'/players/'+encodeURIComponent(id)
+let sampled=false,stale=false,asOf=now
+const ttl=({iran:600,events:120,roster:86400})[op]
 const get=async path=>{
+let shared=ttl&&await q('SELECT * FROM snapshots WHERE k=?',op).first()
+if(shared&&now-shared.ts<ttl*1000){asOf=shared.ts;return JSON.parse(shared.body)}
+if(pending.has(path))return pending.get(path)
+let job=(async()=>{
 let cache=globalThis.caches?.default,k=new Request(new URL(req.url).origin+'/stats'+path)
-let hit=await cache?.match(k);if(hit)return hit.json()
-let r=await fetch(base+path,{headers:{Authorization:'Bearer '+e.BS_TOKEN},redirect:'error'})
+let hit=await cache?.match(k);if(hit&&!ttl)return hit.json()
+let ip=req.headers.get('CF-Connecting-IP')
+if(ip&&!ttl&&!path.endsWith('/battlelog')){
+let x=limits.get(ip)
+if(!x||now-x.time>=60000){if(limits.size>=5000)limits.delete(limits.keys().next().value);limits.set(ip,x={time:now,n:0})}
+if(++x.n>60)throw Error('429')
+}
+let r=op==='roster'?await fetch('https://api.brawlapi.com/v1/brawlers',{signal:AbortSignal.timeout(9000)}):await fetch(base+path,{signal:AbortSignal.timeout(9000),headers:{Authorization:'Bearer '+e.BS_TOKEN},redirect:'error'})
 if(!r.ok)throw Error(String(r.status))
 let v=await r.json()
-if(cache)await cache.put(k,Response.json(v,{headers:{'Cache-Control':'public,max-age=300'}})).catch(()=>{})
-return v}
+if(op==='roster'){
+v={list:v.list.filter(x=>x.released&&Number.isInteger(x.id)).map(x=>[x.id,x.name,x.class?.name,(x.gadgets||[]).map(g=>g.name),(x.starPowers||[]).map(g=>g.name)])}
+if(!v.list.length)throw Error()
+}
+if(op==='iran'&&!Array.isArray(v.items))throw Error()
+if(path.endsWith('/battlelog'))sampled=true
+if(ttl)await q('INSERT OR REPLACE INTO snapshots VALUES(?,?,?)',op,now,JSON.stringify(v)).run()
+else if(cache)await cache.put(k,Response.json(v,{headers:{'Cache-Control':'public,max-age=300'}})).catch(()=>{})
+return v})()
+pending.set(path,job)
+try{return await job}catch(err){
+if(shared&&now-shared.ts<(op==='roster'?7:1)*86400000){stale=true;asOf=shared.ts;return JSON.parse(shared.body)}
+throw err
+}finally{pending.delete(path)}}
 try{
 let v=await get(path)
+if(op==='roster')return reply({list:v.list,stale,asOf})
 if(op==='events')return reply({items:Array.isArray(v)?v:v.items||[]})
 if(op==='club')return reply({tag:v.tag,name:v.name,cups:v.requiredTrophies||0,members:v.members?.length||0,total:v.trophies})
-if(op==='iran')return reply({items:v.items.slice(0,50).map(x=>({name:x.name,tag:x.tag,cups:x.trophies}))})
+if(op==='iran')return reply({stale,asOf,items:v.items.slice(0,50).map(x=>({name:x.name,tag:x.tag,cups:x.trophies}))})
 let battles=await get(path+'/battlelog').catch(()=>null)
-let work=sample(battles,id,q,e.DB,now).catch(()=>{})
-if(ctx?.waitUntil)ctx.waitUntil(work);else await work
-return reply({name:v.name,tag:v.tag,cups:v.trophies,peak:v.highestTrophies,club:v.club?.name||'',wins:v['3vs3Victories'],solo:v.soloVictories,duo:v.duoVictories,brawlers:(v.brawlers||[]).sort((a,b)=>b.trophies-a.trophies).slice(0,5).map(x=>({name:x.name,cups:x.trophies})),matches:battles?.items?.slice(0,10).map(x=>({mode:x.event.mode,map:x.event.map,result:x.battle.result,rank:x.battle.rank,change:x.battle.trophyChange}))||[]})
-}catch(err){return bad(err.message==='403'?'مجوز کلید یا IP خروجی را بررسی کن':err.message==='404'?'نتیجه پیدا نشد':'آمار بازی فعلاً در دسترس نیست')}
+if(sampled){let work=sample(battles,id,q,e.DB,now).catch(()=>{})
+if(ctx?.waitUntil)ctx.waitUntil(work);else await work}
+return reply({name:v.name,tag:v.tag,cups:v.trophies,rank:v.rankedRank,rankName:v.rankedRankName,elo:v.rankedElo,bestRank:v.highestAllTimeRankedRank,bestRankName:v.highestAllTimeRankedRankName,bestElo:v.highestAllTimeRankedElo,icon:v.icon?.id,prestige:v.totalPrestigeLevel,count:v.brawlers?.length,peak:v.highestTrophies,club:v.club?.name||'',wins:v['3vs3Victories'],solo:v.soloVictories,duo:v.duoVictories,brawlers:(v.brawlers||[]).sort((a,b)=>b.trophies-a.trophies).slice(0,5).map(x=>({id:x.id,name:x.name,cups:x.trophies})),matches:battles?.items?.slice(0,10).map(x=>({mode:x.event.mode,map:x.event.map,result:x.battle.result,rank:x.battle.rank,change:x.battle.trophyChange}))||[]})
+}catch(err){return bad(err.message==='429'?'تعداد درخواست‌ها زیاد است. یک دقیقه دیگر تلاش کن':err.message==='403'?'مجوز کلید یا IP خروجی را بررسی کن':err.message==='404'?'نتیجه پیدا نشد':'آمار بازی فعلاً در دسترس نیست')}
 }
 if(op==='post'){
 if(!p||!['team','club'].includes(p.kind)||![p.name,p.tag,p.mode,p.goal].every(v=>typeof v==='string'&&v.trim()&&v.length<=24&&!/[<>\u202a-\u202e]/.test(v))||!/^#[0289PYLQGRJCUV]{3,15}$/.test(p.tag)||!Number.isInteger(p.cups)||p.cups<0||p.cups>999999)return bad('اطلاعات آگهی معتبر نیست')
 if(p.room&&(!/^X[A-Z0-9]{5,11}$/.test(p.room)||p.kind!=='team'))return bad('کد لابی نامعتبر است')
 let t=now+(p.kind==='club'?604800000:1800000)
-let body=JSON.stringify({name:p.name,tag:p.tag,mode:p.mode,goal:p.goal,room:p.room||"",cups:p.cups,kind:p.kind})
+let info={}
+if(p.kind==='team'&&e.BS_TOKEN){
+let key=new Request(new URL(req.url).origin+'/stats/players/'+encodeURIComponent(p.tag))
+let hit=await globalThis.caches?.default?.match(key)
+if(hit){let a=await hit.json();info={rank:a.rankedRank,rankName:a.rankedRankName,elo:a.rankedElo}}
+}
+let body=JSON.stringify({...info,name:p.name,tag:p.tag,mode:p.mode,goal:p.goal,room:p.room||"",cups:p.cups,kind:p.kind})
 await e.DB.batch([q('DELETE FROM posts WHERE expires<=?',now),q('INSERT OR REPLACE INTO posts VALUES(?,?,?,?)',crypto.randomUUID(),me,body,t),q('DELETE FROM flags WHERE id NOT IN (SELECT id FROM posts)')])
 }else if(op==='like')await q('INSERT OR IGNORE INTO kudos SELECT owner,? FROM posts WHERE id=? AND owner<>? AND expires>?',me,id,me,now).run()
 else if(op==='flag')await q('INSERT OR IGNORE INTO flags SELECT id,? FROM posts WHERE id=? AND owner<>?',me,id,me).run()
@@ -112,6 +144,6 @@ else if(op==='ban'&&mod)await e.DB.batch([q('INSERT OR IGNORE INTO bans SELECT o
 else if(op!=='list'&&op!=='admin')return bad('دسترسی ندارید')
 if(op==='admin'&&!mod)return bad('رمز مدیریت درست نیست')
 let rows=(await q('SELECT posts.*, (SELECT count(*) FROM kudos WHERE kudos.owner=posts.owner) AS likes, (SELECT count(*) FROM flags WHERE flags.id=posts.id) AS reports FROM posts WHERE expires>? ORDER BY '+(mod?'reports DESC,':'') +" (expires-CASE WHEN json_extract(body,'$.kind')='club' THEN 604800000 ELSE 1800000 END) DESC LIMIT 200",now).all()).results
-return reply({version:'1.3.1',posts:rows.map(r=>({...JSON.parse(r.body),id:r.id,likes:r.likes,mine:r.owner===me,author:r.owner.slice(0,20),expires:r.expires,reports:mod?r.reports:0})),telegram:e.TELEGRAM||'arzyn09',donate:e.DONATE||'https://daramet.com/Random_bs',fund:{goal:Number(e.FUND_GOAL),raised:Number(e.FUND_RAISED),count:Number(e.FUND_COUNT),updated:e.FUND_UPDATED||''}})
+return reply({version:'1.4',posts:rows.map(r=>({...JSON.parse(r.body),id:r.id,likes:r.likes,mine:r.owner===me,author:r.owner.slice(0,20),expires:r.expires,reports:mod?r.reports:0})),telegram:e.TELEGRAM||'arzyn09',donate:e.DONATE||'https://daramet.com/Random_bs',fund:{goal:Number(e.FUND_GOAL),raised:Number(e.FUND_RAISED),count:Number(e.FUND_COUNT),updated:e.FUND_UPDATED||''}})
 }catch{return bad('خطای سرور یا پایگاه داده')}
 }}
