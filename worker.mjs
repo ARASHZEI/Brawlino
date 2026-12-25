@@ -4,7 +4,7 @@ export default {async fetch(req,e){
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type,Authorization','Access-Control-Allow-Methods':'POST,OPTIONS','Cache-Control':'no-store'}
 const reply=o=>Response.json(o,{headers}),bad=error=>reply({error})
 if(req.method==='OPTIONS')return new Response(null,{headers})
-if(req.method==='GET')return reply({version:'1.1',database:!!e.DB,stats:!!e.BS_TOKEN})
+if(req.method==='GET')return reply({version:'1.2',database:!!e.DB,stats:!!e.BS_TOKEN})
 if(req.method!=='POST'||Number(req.headers.get('content-length'))>4096)return bad('درخواست نامعتبر')
 try{
 if(!e.DB)return bad('اتصال D1 با نام DB را تنظیم کن')
@@ -15,11 +15,11 @@ let me=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEn
 let {op,p,id,admin}=await req.json(),now=Date.now(),mod=!!e.ADMIN&&admin===e.ADMIN
 let q=(s,...a)=>a.length?e.DB.prepare(s).bind(...a):e.DB.prepare(s)
 if(await q('SELECT 1 FROM bans WHERE owner=?',me).first())return bad('حساب محدود شده است')
-if(['player','iran'].includes(op)){
+if(['player','iran','club','events'].includes(op)){
 if(!e.BS_TOKEN)return bad('کلید آمار روی سرور تنظیم نشده است')
 const base=e.USE_ROYALE==='yes'?'https://bsproxy.royaleapi.dev/v1':'https://api.brawlstars.com/v1'
-if(op==='player'&&!/^#[0289PYLQGRJCUV]{3,15}$/.test(id))return bad('تگ معتبر وارد کن')
-const path=op==='iran'?'/rankings/IR/players?limit=50':'/players/'+encodeURIComponent(id)
+if(['player','club'].includes(op)&&!/^#[0289PYLQGRJCUV]{3,15}$/.test(id))return bad('تگ معتبر وارد کن')
+const path=op==='events'?'/events/rotation':op==='club'?'/clubs/'+encodeURIComponent(id):op==='iran'?'/rankings/IR/players?limit=50':'/players/'+encodeURIComponent(id)
 const get=async path=>{
 let cache=globalThis.caches?.default,k=new Request(new URL(req.url).origin+'/stats'+path)
 let hit=await cache?.match(k);if(hit)return hit.json()
@@ -30,6 +30,8 @@ if(cache)await cache.put(k,Response.json(v,{headers:{'Cache-Control':'public,max
 return v}
 try{
 let v=await get(path)
+if(op==='events')return reply({items:Array.isArray(v)?v:v.items||[]})
+if(op==='club')return reply({tag:v.tag,name:v.name,cups:v.requiredTrophies||0,members:v.members?.length||0,total:v.trophies})
 if(op==='iran')return reply({items:v.items.slice(0,50).map(x=>({name:x.name,tag:x.tag,cups:x.trophies}))})
 let battles=await get(path+'/battlelog').catch(()=>null)
 return reply({name:v.name,tag:v.tag,cups:v.trophies,peak:v.highestTrophies,club:v.club?.name||'',wins:v['3vs3Victories'],solo:v.soloVictories,duo:v.duoVictories,brawlers:(v.brawlers||[]).sort((a,b)=>b.trophies-a.trophies).slice(0,5).map(x=>({name:x.name,cups:x.trophies})),matches:battles?.items?.slice(0,10).map(x=>({mode:x.event.mode,map:x.event.map,result:x.battle.result,rank:x.battle.rank,change:x.battle.trophyChange}))||[]})
@@ -46,6 +48,6 @@ else if(op==='ban'&&mod)await e.DB.batch([q('INSERT OR IGNORE INTO bans SELECT o
 else if(op!=='list'&&op!=='admin')return bad('دسترسی ندارید')
 if(op==='admin'&&!mod)return bad('رمز مدیریت درست نیست')
 let rows=(await q('SELECT posts.*, (SELECT count(*) FROM flags WHERE flags.id=posts.id) AS reports FROM posts WHERE expires>? ORDER BY '+(mod?'reports DESC,':'') +" (expires-CASE WHEN json_extract(body,'$.kind')='club' THEN 604800000 ELSE 1800000 END) DESC LIMIT 200",now).all()).results
-return reply({posts:rows.map(r=>({...JSON.parse(r.body),id:r.id,mine:r.owner===me,author:r.owner.slice(0,20),expires:r.expires,reports:mod?r.reports:0})),telegram:e.TELEGRAM||'arzyn09',donate:e.DONATE||''})
+return reply({posts:rows.map(r=>({...JSON.parse(r.body),id:r.id,mine:r.owner===me,author:r.owner.slice(0,20),expires:r.expires,reports:mod?r.reports:0})),telegram:e.TELEGRAM||'arzyn09',donate:e.DONATE||'',fund:{goal:Number(e.FUND_GOAL),raised:Number(e.FUND_RAISED),count:Number(e.FUND_COUNT),updated:e.FUND_UPDATED||''}})
 }catch{return bad('خطای سرور یا پایگاه داده')}
 }}

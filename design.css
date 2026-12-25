@@ -1,0 +1,11 @@
+@font-face{font-family:v;src:url(data:font/woff2;base64,BOLDFONT);font-weight:700 900}
+body{background:#10121e;padding-top:12px}button{min-height:48px}button svg{vertical-align:middle;width:21px;height:21px;margin-inline-end:6px}header{margin-bottom:16px}header b{display:flex;align-items:center;gap:8px}header img{width:42px;border-radius:14px}#status{color:#d8ff87;font-weight:bold;border:1px solid #39423d;border-radius:18px;background:#232d2a}
+.banner{position:relative;overflow:hidden;border-radius:25px;isolation:isolate;padding:23px 18px;background:radial-gradient(circle at 15% 50%,#b990ff,transparent 48%),linear-gradient(120deg,#7646ef,#5423b4);box-shadow:inset 0 1px #ffffff38}
+.banner:before{content:'';position:absolute;inset:0;z-index:-2;background:repeating-conic-gradient(from 25deg at 20% 65%,#ffffff0d 0 12deg,transparent 12deg 26deg)}
+.banner img{position:absolute;left:-4%;bottom:-9%;width:52%;height:111%;object-fit:contain;object-position:bottom;z-index:-1;filter:drop-shadow(0 6px 6px #260b6380)}
+.banner small{color:#e8ddff}.banner h2{margin:0 0 16px;font-size:clamp(19px,5.7vw,25px)}.banner button{box-shadow:0 4px #80a734;font-size:14px}
+.quick{width:100%;margin-top:14px;display:flex;align-items:center;text-align:right;background:#1d2032;gap:8px;border:1px solid #31344a;border-radius:19px;padding:14px}.quick span{flex:1;font-weight:bold}.quick small{display:block;font-weight:400;font-size:12px}.quick svg:first-child{color:#c3a5ff;width:28px;height:28px}.quick svg:last-child{color:#a7aac7}
+nav{z-index:10}nav i{display:flex;justify-content:center;margin-bottom:3px}nav button svg{margin:0;width:23px;height:23px}nav .active i{color:#caff63}nav button{font-size:12px}.chips button{font-size:13px;border-radius:16px}.small{min-height:44px}.duel b{width:29%;direction:ltr}.duel b:last-child{text-align:left}.win{color:#caff63}summary{cursor:pointer;padding:12px;color:#cebaff}details{margin:8px 0}.card bdi{overflow-wrap:anywhere;min-width:0}#toast{z-index:20;pointer-events:none}
+@media(max-width:355px){.banner img{width:45%}.banner h2{font-size:17px}.chips button{padding-inline:9px}nav button{font-size:11px}}
+#root>.chips{scrollbar-width:none}#root>.chips::-webkit-scrollbar{display:none}
+.chips button{padding-inline:10px}.banner img{left:-2%}

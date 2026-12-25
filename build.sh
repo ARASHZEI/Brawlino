@@ -11,5 +11,5 @@ javac -source 8 -target 8 -classpath "$J" -d out/classes Main.java
 (cd out && zip -q raw.apk classes.dex)
 "$B/zipalign" -f 4 out/raw.apk out/aligned.apk
 if [ ! -f test.jks ]; then keytool -genkeypair -keystore test.jks -storepass android -alias test -keyalg RSA -keysize 2048 -validity 10000 -dname CN=TeamyarTest; fi
-"$B/apksigner" sign --ks test.jks --ks-pass pass:android --out out/Brawlino-1.1.1.apk out/aligned.apk
-"$B/apksigner" verify --verbose out/Brawlino-1.1.1.apk
+"$B/apksigner" sign --ks test.jks --ks-pass pass:android --out out/Brawlino-1.2.apk out/aligned.apk
+"$B/apksigner" verify --verbose out/Brawlino-1.2.apk

@@ -1,0 +1,21 @@
+.bc .bcTop,.bc .bcPair,.bc .bcPicks,.bc .bcTabs{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bc .bcPair>*,.bc .bcTabs>*,.bc .bcPicks>*{min-width:0;flex:1}
+.bc article{background:linear-gradient(115deg,#231e3e,#1a1e31);padding:14px;border:1px solid #393654;border-radius:20px;margin:12px 0;overflow-wrap:anywhere}
+.bc button,.bc select{min-height:46px;font-size:14px;padding:8px}
+.bc .bcTabs{background:#1b1c2f;padding:5px;border-radius:18px;margin:12px 0 18px;gap:3px}
+.bc .bcTabs button{background:transparent;color:#bec6df;padding:4px;font-size:13px}
+.bc .bcTabs [aria-pressed=true]{background:#cfef83;color:#171c22;font-weight:bold}
+.bc .bcPair{align-items:stretch;text-align:center;overflow-wrap:anywhere}
+.bc .bcPair label{text-align:start}
+.bc .bcPair select{background:#232539;color:#fff}
+.bc .bcCaption{text-align:center;color:#c3b0ff;background:#ffffff09;margin:10px 0 5px;font-size:13px;border-radius:9px}
+.bc .bcTop button{color:#d5c7ff;background:#37305b;padding:8px 12px}
+.bc .bcTop strong{color:#cffb85;font-size:17px}
+.bc .bcPicks{margin-top:12px;align-items:stretch}
+.bc .bcPick{background:#3a3160;color:white;overflow-wrap:anywhere}
+.bc .bcPick:first-child{background:#3c4934;color:#dbff9a}
+.bc .bcPick small{display:block;color:#dbdaeb;font-size:12px}
+.bc p{font-size:14px;color:#d9daef}
+.bc .bcPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bc .bcPair img{width:53px;height:53px}
+.bc .bcPair select{margin-bottom:6px}
