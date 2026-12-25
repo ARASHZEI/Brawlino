@@ -1,0 +1,11 @@
+# Brawlino development
+
+Read HANDOFF.md, then run git status --short --branch and git log -3 --oneline. Respond in Persian for Arash. Use the current user request for scope. Keep changes small, testable and specific to the task. This is Java + Android WebView with a Persian RTL UI, plain JS/CSS and a Cloudflare Worker using D1. No Gradle or Compose is required.
+
+- Treat AndroidManifest.xml as authoritative for package and version. Keep ir.arzyndev.teamyar, API 26 minimum, existing WebView origin and stored keys compatible. Check Main.java for insets, app links and WebView boundaries, Tools.java for external tool navigation.
+- Edit ui.html and JS/CSS modules, never the generated assets/index.html. pack.py replaces placeholders with code, fonts, art, faces, ranks and meta.json. Do not edit base64. New modules need both the include marker and pack registration. Avoid changing module order unexpectedly.
+- Use esc() for HTML content, validate URLs and tags. Never present missing ELO as a trophy-derived rank, substitute another user's avatar or pass mock values as live data. Preserve mobile RTL flow and LTR game tags.
+- Keep shared reads inexpensive. Do not fan out 50 player lookups for the Iran table. Keep old clients working when editing worker.mjs. Update schema.sql and startup schema together, add tests and use additive D1 migrations. Never embed actual service secrets or write to production during tests.
+- Run bash tools/check.sh. For UI also run bash tools/check.sh ui. For Android build see README.md. Report device, browser mock and live verification separately. Never silently replace a signing key. Do not include signing files or environment secrets in Git or a shared kit.
+- For a new APK increase versionCode beyond the highest distributed value, align versionName and support.js. Keep Worker version independent. Do not tag an untested change as a release.
+- Update HANDOFF.md and CHANGELOG.md with actual changes, remaining work and verification. When asked to hand over, review git diff --check and staged files, commit locally, integrate the requested work on main, then run python3 tools/export.py with a fresh destination outside the repository. Verify the resulting bundle from a clean clone. Publish or deploy only when explicitly requested.
