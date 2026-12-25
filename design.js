@@ -8,6 +8,7 @@ function intro(team){
 return `<section class="banner"><img src="${art[team?'spike':'11']}" alt=""><div><small>${team?'هم‌تیمی‌یاب':'کلن‌های ایرانی'}</small><h2>${team?'یه تیم بساز!':'کلنت رو معرفی کن'}</h2><button class="lime" onclick="go('new')">${ico('plus')}${team?'ثبت درخواست':'ثبت کلن'}</button></div></section>
 ${team&&!profile.tag?'<button class="quick" onclick="go(\'profile\')">'+ico('gamepad-2')+'<span>فقط تگت رو وارد کن<small>نام، کاپ و کلن از بازی دریافت می‌شوند</small></span>'+ico('chevron-left')+'</button>':''}
 ${team&&profile.tag?summary():''}
+${team?`<div class="arenaLinks"><button onclick="arenaOpen()">${ico('trophy')} جام و لیگ</button><button onclick="go('coach');bcState=1;render()">${ico('swords')} دستیار درفت</button></div>`:''}
 <div class="row gap"><h3>${team?'آماده‌ی بازی':'کلن‌های عضوگیر'}</h3><button class="small" onclick="refresh()">${ico('refresh-cw')} تازه‌سازی</button></div>`
 }
 function summary(){

@@ -1,0 +1,46 @@
+const mapData=MAPJSON
+let currentMap=4,roles13=Array(11).fill(''),ownedOnly=false
+const mapsFor=()=>mapData.map((x,i)=>({...x,i})).filter(x=>x.mode.replace(/-/g,'').includes(bcPlans[bcMode][1]))
+function draft13(){
+ let maps=mapsFor(),meta=maps.find(m=>m.i===currentMap),known=new Set((mine?.brawlers||[]).map(x=>x.name.toUpperCase()))
+ let h='<div class="bcPair">'+bcSelector('مود',bcPlans.map(x=>x[0]),bcMode,"bcMode=+this.value;currentMap=mapsFor()[0]?.i??-1")+bcSelector('زمین',bcTerrain.map(x=>x[0]),bcMap,'bcMap=+this.value')+'</div>'
+ h+=bcSelector('نقشه',['سایر نقشه‌ها',...maps.map(m=>m.map+(bcMode===6?' · '+m.mode.split('-')[0]:''))],maps.findIndex(m=>m.i===currentMap)+1,'currentMap=mapsFor()[this.value-1]?.i??-1')
+ h+=meta?'<small>برد و استفاده در این مپ · داده ذخیره‌شده ۲۵ دسامبر ۲۰۲۶</small>':'<small>برای این مپ آمار نداریم. پیشنهادها بر اساس نقش و زمین‌اند.</small>'
+ h+='<div class="row"><h3>انتخاب‌های درفت</h3><button onclick="roles13.fill(\'\');render()">پاک کردن</button></div>'
+ for(let [label,start,len] of [['تیم ما',0,2],['حریف',2,3],['بن‌ها',5,6]]){
+ h+='<small>'+label+'</small><div class="slot r'+start+'">'
+ for(let k=start;k<start+len;k++){
+ h+='<button onclick="openPick('+k+')">'+(roles13[k]?face(roles13[k])+'<bdi>'+esc(roles13[k])+'</bdi>':'<em>＋</em> آزاد')+'</button>' 
+ }h+='</div>'
+ }
+ let our=roles13.slice(0,2).filter(Boolean),enemies=roles13.slice(2,5).filter(Boolean)
+ let role=n=>bcRoster[n][1],stats=n=>meta?.stats[n],pool=bcNames.filter(n=>!roles13.includes(n))
+ function rank(n,team){
+ let [w,u]=stats(n)||[50,0],vs=enemies.filter(x=>bcRoles[role(x)].slice(2,4).includes(n)),terrain=bcTerrain[bcMap][1].split(' ').includes(n),balanced=!team.some(t=>role(t)===role(n)),onMode=bcPlans[bcMode][2].split(' ').includes(n),weak=enemies.filter(x=>bcRoles[role(n)].slice(2,4).includes(x))
+ return {n,w,u,score:(w-50)*Math.min(1,u/0.4)+vs.length*5-weak.length*5+(terrain?4:0)+(balanced?2:-4)+(onMode?2:0)+(known.has(n.toUpperCase())?1:0),why:[vs.length?'کانتر نقش '+vs.join(' و '):'',terrain?'مناسب این زمین':'',balanced&&team.length?'تکمیل نقش تیم':'',onMode?'مناسب مود':'',known.has(n.toUpperCase())?'از برترین‌های تو':'',weak.length?'احتیاط مقابل '+weak.join(' و '):''].filter(Boolean).join(' · ')}
+ }
+ let sorted=team=>pool.filter(n=>!team.includes(n)).map(n=>rank(n,team)).sort((a,b)=>b.score-a.score||a.n.localeCompare(b.n))
+ let top=sorted(our),combo=[...our]
+ while(combo.length<(bcMode===6?1:3))combo.push(sorted(combo)[0].n)
+ let ban=top.filter(x=>!combo.includes(x.n)).sort((a,b)=>((stats(b.n)?.[2]||0)+b.score)-((stats(a.n)?.[2]||0)+a.score))[0]
+ h+='<h3>ترکیب پیشنهادی</h3><div class="bcPicks">'+combo.map(bcPick).join('')+'</div><p>'+bcPlans[bcMode][3]+'</p>'
+ if(bcMode!==6)h+='<div class="row"><small>پیشنهاد بن</small><bdi>'+esc(ban.n)+'</bdi></div>'
+ h+='<h3>گزینه‌های انتخاب بعدی</h3><small>درصدها برای خود براولر روی این نقشه‌اند و احتمال برد تیم نیستند.</small>'
+ return h+top.slice(0,5).map(x=>'<div class="metaChoice"><div class="row">'+face(x.n)+'<bdi>'+esc(x.n)+'</bdi><span class="win">'+(stats(x.n)?fa(x.w)+'٪ برد':'')+'</span></div><p>'+bcRoles[role(x.n)][0]+' · '+bcRoles[role(x.n)][1]+'</p><small>'+esc(x.why||'عملکرد روی نقشه و تناسب با نقش')+'</small>'+(stats(x.n)?'<small>سهم استفاده '+fa(x.u)+'٪</small>':'')+'</div>').join('')+(meta?'<a href="'+meta.source+'">آمار مپ در Brawl Time Ninja ↗</a>':'')+'<small>ترتیب پیشنهادها ترکیبی از عملکرد مپ، نقش، حریف، زمین و براولرهای برتر توست. کانترها تخمینی‌اند.</small>'
+}
+let pickSlot=-1
+function openPick(i){
+ pickSlot=i
+ let box=document.createElement('div')
+ box.id='picker'
+ box.innerHTML='<div class="sheet"><div class="row"><b>انتخاب براولر</b><button onclick="closePick()">بستن</button></div><input dir="ltr" id="query13" oninput="filter13(this.value)" placeholder="Search…"><div id="grid13"></div></div>'
+ document.body.appendChild(box);document.body.style.overflow='hidden';filter13('')
+}
+function closePick(){$('picker')?.remove();document.body.style.overflow='';pickSlot=-1}
+function filter13(q){
+ let names=bcNames.filter(n=>!roles13.includes(n)&&n.toLowerCase().includes(q.toLowerCase().trim()))
+ let m=mapData[currentMap]
+ if(m)names.sort((a,b)=>(m.stats[b]?.[0]||0)-(m.stats[a]?.[0]||0))
+ $('grid13').innerHTML='<button onclick="setPick(-1)">پاک کردن</button>'+names.map(n=>'<button onclick="setPick('+bcNames.indexOf(n)+')">'+face(n)+'<small>'+esc(n)+'</small></button>').join('')
+}
+function setPick(i){roles13[pickSlot]=bcNames[i]||'';closePick();render()}

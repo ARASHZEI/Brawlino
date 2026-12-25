@@ -3,3 +3,6 @@ CREATE INDEX IF NOT EXISTS recent ON posts(expires);
 CREATE UNIQUE INDEX IF NOT EXISTS pertype ON posts(owner,json_extract(body,'$.kind'));
 CREATE TABLE IF NOT EXISTS flags(id TEXT, reporter TEXT, PRIMARY KEY(id,reporter));
 CREATE TABLE IF NOT EXISTS bans(owner TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS cups(id TEXT PRIMARY KEY,host TEXT UNIQUE,created INTEGER,rev INTEGER,body TEXT);
+CREATE INDEX IF NOT EXISTS cups_date ON cups(created);
+CREATE TABLE IF NOT EXISTS kudos(owner TEXT, voter TEXT,PRIMARY KEY(owner,voter));

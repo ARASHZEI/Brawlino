@@ -25,3 +25,25 @@ globalThis.fetch=async u=>Response.json(u.includes('rotation')?[{event:{map:'A'}
 assert.equal((await lookup('events')).items[0].event.map,'A')
 assert.equal((await lookup('club','#PPP')).cups,12000)
 console.log('club & event OK')
+let keys='123456'
+async function req13(i,p,id,op='arena'){
+return (await worker.fetch(new Request('https://localhost',{method:'POST',headers:{Authorization:'Bearer '+keys[i].repeat(64)},body:JSON.stringify({op,id,p})}),{DB})).json()}
+let post={name:'N',kind:'team',tag:'#PPP',mode:'رنک',goal:'تمرین',cups:9}
+assert((await req13(0,{...post,room:'http://example.org'},null,'post')).error)
+assert.equal((await req13(0,{...post,room:'XPLJNA7Z'},null,'post')).posts[0].room,'XPLJNA7Z')
+let cup=(await req13(0,{cmd:'create',cup:'A'})).cups[0]
+async function move(i,cmd,args={}){let res=await req13(i,{cmd,rev:cup.rev,...args},cup.id);assert(!res.error,res.error);cup=res.cups[0]}
+for(let i=0;i<4;i++)await move(i,'join',{team:'Team'+i,tag:'#PPP'+'0289'[i]})
+assert((await req13(5,{cmd:'vote',rev:cup.rev,win:0,slot:0},cup.id)).error)
+await move(0,'room',{room:'XPLJNA7Z',slot:0})
+for(let [i,slot,win] of [[0,0,0],[1,0,0],[2,1,2],[3,1,3]])await move(i,'vote',{slot,win})
+await move(0,'decide',{slot:1,win:2})
+await move(0,'vote',{slot:2,win:2})
+await move(2,'vote',{slot:2,win:2})
+assert.equal(cup.games[2].winner,2)
+assert.equal(cup.teams[0].owner,undefined)
+await move(0,'close')
+console.log('league OK')
+let ad=(await req13(0,{},null,'list')).posts[0]
+for(let i=0;i<2;i++)assert.equal((await req13(1,{},ad.id,'like')).posts[0].likes,1)
+console.log('kudos ok')

@@ -1,10 +1,10 @@
 let ready=false
-const schema=["CREATE TABLE IF NOT EXISTS posts(id TEXT PRIMARY KEY, owner TEXT, body TEXT, expires INTEGER);", "CREATE INDEX IF NOT EXISTS recent ON posts(expires);", "CREATE UNIQUE INDEX IF NOT EXISTS pertype ON posts(owner,json_extract(body,'$.kind'));", "CREATE TABLE IF NOT EXISTS flags(id TEXT, reporter TEXT, PRIMARY KEY(id,reporter));", "CREATE TABLE IF NOT EXISTS bans(owner TEXT PRIMARY KEY);"]
+const schema=["CREATE TABLE IF NOT EXISTS posts(id TEXT PRIMARY KEY, owner TEXT, body TEXT, expires INTEGER);", "CREATE INDEX IF NOT EXISTS recent ON posts(expires);", "CREATE UNIQUE INDEX IF NOT EXISTS pertype ON posts(owner,json_extract(body,'$.kind'));", "CREATE TABLE IF NOT EXISTS flags(id TEXT, reporter TEXT, PRIMARY KEY(id,reporter));", "CREATE TABLE IF NOT EXISTS bans(owner TEXT PRIMARY KEY);", "CREATE TABLE IF NOT EXISTS cups(id TEXT PRIMARY KEY,host TEXT UNIQUE,created INTEGER,rev INTEGER,body TEXT);", "CREATE INDEX IF NOT EXISTS cups_date ON cups(created);", "CREATE TABLE IF NOT EXISTS kudos(owner TEXT, voter TEXT,PRIMARY KEY(owner,voter));"]
 export default {async fetch(req,e){
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type,Authorization','Access-Control-Allow-Methods':'POST,OPTIONS','Cache-Control':'no-store'}
 const reply=o=>Response.json(o,{headers}),bad=error=>reply({error})
 if(req.method==='OPTIONS')return new Response(null,{headers})
-if(req.method==='GET')return reply({version:'1.2',database:!!e.DB,stats:!!e.BS_TOKEN})
+if(req.method==='GET')return reply({version:'1.3',database:!!e.DB,stats:!!e.BS_TOKEN})
 if(req.method!=='POST'||Number(req.headers.get('content-length'))>4096)return bad('درخواست نامعتبر')
 try{
 if(!e.DB)return bad('اتصال D1 با نام DB را تنظیم کن')
@@ -15,6 +15,44 @@ let me=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEn
 let {op,p,id,admin}=await req.json(),now=Date.now(),mod=!!e.ADMIN&&admin===e.ADMIN
 let q=(s,...a)=>a.length?e.DB.prepare(s).bind(...a):e.DB.prepare(s)
 if(await q('SELECT 1 FROM bans WHERE owner=?',me).first())return bad('حساب محدود شده است')
+if(op==='arena'){
+let {cmd='list',cup,team,slot,win,rev,room}=p||{}
+let clean=t=>typeof t==='string'&&t.trim()&&t.length<=24&&!/[<>\u202a-\u202e]/.test(t)
+if(cmd==='create'){
+if(!clean(cup))return bad('نام مسابقه را بررسی کن')
+await q('DELETE FROM cups WHERE created<?',now-1209600000).run()
+await q('INSERT OR IGNORE INTO cups VALUES(?,?,?,?,?)',crypto.randomUUID(),me,now,0,JSON.stringify({name:cup,teams:[],games:[{},{},{}]})).run()
+if(!(await q('SELECT id FROM cups WHERE host=? AND created=?',me,now).first()))return bad('اول مسابقه قبلی خود را ببند')
+}else if(cmd!=='list'){
+let row=await q('SELECT * FROM cups WHERE id=?',id).first()
+if(!row||row.rev!==rev)return bad('جدول تغییر کرده؛ تازه‌سازی کن')
+let c=JSON.parse(row.body),host=row.host===me||mod
+if(cmd==='close'&&host)await q('DELETE FROM cups WHERE id=? AND rev=?',id,rev).run()
+else{
+if(cmd==='join'){
+if(c.teams.length>=4||!clean(team)||!/^#[0289PYLQGRJCUV]{3,15}$/.test(p.tag)||c.teams.some(t=>t.owner===me||t.tag===p.tag||t.name===team))return bad('تیم تکراری، ظرفیت تکمیل یا تگ نامعتبر')
+c.teams.push({name:team,tag:p.tag,owner:me})
+}else if(cmd==='leave'&&c.teams.length<4)c.teams=c.teams.filter(x=>x.owner!==me)
+else{
+if(![0,1,2].includes(slot)||c.teams.length!==4)return bad('جدول آماده نیست')
+let g=c.games[slot],pair=slot===2?[c.games[0].winner,c.games[1].winner]:[slot*2,slot*2+1]
+if(!pair.every(Number.isInteger)||g.winner!=null)return bad('این بازی فعال نیست')
+let ix=pair.find(x=>c.teams[x].owner===me)
+if(cmd==='room'&&ix!=null&&/^X[A-Z0-9]{5,11}$/.test(room))g.room=room
+else if(cmd==='vote'&&ix!=null&&pair.includes(win)){
+g.votes??={};g.votes[ix]=win
+if(pair.every(x=>g.votes[x]===win)){g.winner=win;g.time=now}
+}else if(cmd==='decide'&&host&&pair.includes(win)&&pair.every(x=>g.votes?.[x]!=null)){
+g.winner=win;g.time=now;g.referee=true
+}else return bad('این عملیات مجاز نیست')
+}
+let up=await q('UPDATE cups SET rev=rev+1,body=? WHERE id=? AND rev=?',JSON.stringify(c),id,rev).run()
+if(up.meta?.changes===0)return bad('جدول تغییر کرده؛ تازه‌سازی کن')
+}}
+let rows=(await q('SELECT * FROM cups WHERE created>? ORDER BY created DESC LIMIT 50',now-1209600000).all()).results
+return reply({cups:rows.map(r=>{let c=JSON.parse(r.body)
+return {...c,id:r.id,rev:r.rev,host:r.host===me||mod,teams:c.teams.map(t=>({tag:t.tag,name:t.name,mine:t.owner===me}))}})})
+}
 if(['player','iran','club','events'].includes(op)){
 if(!e.BS_TOKEN)return bad('کلید آمار روی سرور تنظیم نشده است')
 const base=e.USE_ROYALE==='yes'?'https://bsproxy.royaleapi.dev/v1':'https://api.brawlstars.com/v1'
@@ -39,15 +77,17 @@ return reply({name:v.name,tag:v.tag,cups:v.trophies,peak:v.highestTrophies,club:
 }
 if(op==='post'){
 if(!p||!['team','club'].includes(p.kind)||![p.name,p.tag,p.mode,p.goal].every(v=>typeof v==='string'&&v.trim()&&v.length<=24&&!/[<>\u202a-\u202e]/.test(v))||!/^#[0289PYLQGRJCUV]{3,15}$/.test(p.tag)||!Number.isInteger(p.cups)||p.cups<0||p.cups>999999)return bad('اطلاعات آگهی معتبر نیست')
+if(p.room&&(!/^X[A-Z0-9]{5,11}$/.test(p.room)||p.kind!=='team'))return bad('کد لابی نامعتبر است')
 let t=now+(p.kind==='club'?604800000:1800000)
-let body=JSON.stringify({name:p.name,tag:p.tag,mode:p.mode,goal:p.goal,cups:p.cups,kind:p.kind})
+let body=JSON.stringify({name:p.name,tag:p.tag,mode:p.mode,goal:p.goal,room:p.room||"",cups:p.cups,kind:p.kind})
 await e.DB.batch([q('DELETE FROM posts WHERE expires<=?',now),q('INSERT OR REPLACE INTO posts VALUES(?,?,?,?)',crypto.randomUUID(),me,body,t),q('DELETE FROM flags WHERE id NOT IN (SELECT id FROM posts)')])
-}else if(op==='flag')await q('INSERT OR IGNORE INTO flags SELECT id,? FROM posts WHERE id=? AND owner<>?',me,id,me).run()
+}else if(op==='like')await q('INSERT OR IGNORE INTO kudos SELECT owner,? FROM posts WHERE id=? AND owner<>? AND expires>?',me,id,me,now).run()
+else if(op==='flag')await q('INSERT OR IGNORE INTO flags SELECT id,? FROM posts WHERE id=? AND owner<>?',me,id,me).run()
 else if(op==='remove')await q('DELETE FROM posts WHERE id=? AND (owner=? OR ?=1)',id,me,+mod).run()
 else if(op==='ban'&&mod)await e.DB.batch([q('INSERT OR IGNORE INTO bans SELECT owner FROM posts WHERE id=?',id),q('DELETE FROM posts WHERE owner IN (SELECT owner FROM bans)')])
 else if(op!=='list'&&op!=='admin')return bad('دسترسی ندارید')
 if(op==='admin'&&!mod)return bad('رمز مدیریت درست نیست')
-let rows=(await q('SELECT posts.*, (SELECT count(*) FROM flags WHERE flags.id=posts.id) AS reports FROM posts WHERE expires>? ORDER BY '+(mod?'reports DESC,':'') +" (expires-CASE WHEN json_extract(body,'$.kind')='club' THEN 604800000 ELSE 1800000 END) DESC LIMIT 200",now).all()).results
-return reply({posts:rows.map(r=>({...JSON.parse(r.body),id:r.id,mine:r.owner===me,author:r.owner.slice(0,20),expires:r.expires,reports:mod?r.reports:0})),telegram:e.TELEGRAM||'arzyn09',donate:e.DONATE||'',fund:{goal:Number(e.FUND_GOAL),raised:Number(e.FUND_RAISED),count:Number(e.FUND_COUNT),updated:e.FUND_UPDATED||''}})
+let rows=(await q('SELECT posts.*, (SELECT count(*) FROM kudos WHERE kudos.owner=posts.owner) AS likes, (SELECT count(*) FROM flags WHERE flags.id=posts.id) AS reports FROM posts WHERE expires>? ORDER BY '+(mod?'reports DESC,':'') +" (expires-CASE WHEN json_extract(body,'$.kind')='club' THEN 604800000 ELSE 1800000 END) DESC LIMIT 200",now).all()).results
+return reply({version:'1.3',posts:rows.map(r=>({...JSON.parse(r.body),id:r.id,likes:r.likes,mine:r.owner===me,author:r.owner.slice(0,20),expires:r.expires,reports:mod?r.reports:0})),telegram:e.TELEGRAM||'arzyn09',donate:e.DONATE||'https://daramet.com/Random_bs',fund:{goal:Number(e.FUND_GOAL),raised:Number(e.FUND_RAISED),count:Number(e.FUND_COUNT),updated:e.FUND_UPDATED||''}})
 }catch{return bad('خطای سرور یا پایگاه داده')}
 }}

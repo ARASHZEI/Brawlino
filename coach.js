@@ -37,7 +37,7 @@ async function bcLoad(){
  }catch{bcError='رویداد زنده در دسترس نیست. از راهنمای آفلاین استفاده کن.'}
  finally{bcBusy=false;bcRefresh()}
 }
-function bcChoose(i){let j=bcModeFor(bcItems[i]);if(j<0)return;bcMode=j;bcState=1;bcRefresh()}
+function bcChoose(i){let j=bcModeFor(bcItems[i]);if(j<0)return;bcMode=j;currentMap=mapData.findIndex(m=>m.map===bcItems[i].event.map&&m.mode.replace(/-/g,"")===bcItems[i].event.mode.toLowerCase());bcMap=0;bcState=1;bcRefresh()}
 function bcList(){
  clearTimeout(bcTimer)
  bcTimer=setTimeout(()=>{if(page==='coach'&&bcState===0)bcRefresh()},60000)
@@ -47,25 +47,15 @@ function bcList(){
  bcItems.map((e,i)=>{
  let j=bcModeFor(e),t=Math.ceil((bcTime(e.endTime)-Date.now())/60000)
  if(t<=0)return ''
- return '<article><div class="bcTop"><b>'+esc(j<0?e.event.mode:bcPlans[j][0])+'</b><small>'+(t>=60?fa(Math.floor(t/60))+' ساعت و ':'')+fa(t%60)+' دقیقه مانده</small></div><div class="bcTop"><strong dir="ltr">'+esc(e.event.map)+'</strong>'+(j>=0?'<button onclick="bcChoose('+i+')">راهنمای مود</button>':'')+'</div></article>'
+ return '<article><div class="bcTop"><b>'+esc(j<0?e.event.mode:bcPlans[j][0])+'</b><small>'+(t>=60?fa(Math.floor(t/60))+' ساعت و ':'')+fa(t%60)+' دقیقه مانده</small></div><div class="bcTop"><strong dir="ltr">'+esc(e.event.map)+'</strong>'+(j>=0?'<button onclick="bcChoose('+i+')">درفت مپ</button>':'')+'</div></article>'
  }).join('')+'<button class="full lime" onclick="bcState=1;bcRefresh()">انتخاب مود و ترکیب پیشنهادی</button>'
 }
 function bcSelector(title,options,curr,action){return '<label>'+title+'<select onchange="'+action+';bcRefresh()">'+options.map((n,i)=>'<option value="'+i+'" '+(i===curr?'selected':'')+'>'+esc(n||'انتخاب نشده')+'</option>').join('')+'</select></label>'}
 function bcPick(name){return '<button class="bcPick" onclick="bcL=bcNames['+bcNames.indexOf(name)+'];if(bcL===bcR)bcR=bcL===\'Spike\'?\'Shelly\':\'Spike\';bcState=2;bcRefresh()">'+face(name)+'<br>'+esc(name)+'<small>'+bcRoles[bcRoster[name][1]][0]+'</small></button>'}
-function bcDraft(){
- let p=bcPlans[bcMode],t=bcTerrain[bcMap],enemy=bcEnemy&&bcRoles[bcRoster[bcEnemy][1]],pool=[...new Set([...(enemy?enemy.slice(2,4):[]),...t[1].split(' '),...p[2].split(' '),'Max','Spike','Gale','Poco'])].filter(n=>n&&n!==bcEnemy&&n!==bcBan)
- let picks=[pool[0]],roles=new Set([bcRoster[pool[0]][1]])
- for(let n of pool)if(!roles.has(bcRoster[n][1])&&picks.length<3){roles.add(bcRoster[n][1]);picks.push(n)}
- let ban=[t[2],...pool,'Mortis'].find(n=>n!==bcEnemy&&n!==bcBan&&!picks.includes(n))
- return '<div class="bcPair">'+bcSelector('مود',bcPlans.map(x=>x[0]),bcMode,'bcMode=+this.value')+bcSelector('نوع نقشه',bcTerrain.map(x=>x[0]),bcMap,'bcMap=+this.value')+
- bcSelector('انتخاب حریف',['',...bcNames],bcNames.indexOf(bcEnemy)+1,"bcEnemy=bcNames[this.value-1]||'';if(bcBan===bcEnemy)bcBan=''")+bcSelector('براولر ممنوع',['',...bcNames],bcNames.indexOf(bcBan)+1,"bcBan=bcNames[this.value-1]||'';if(bcEnemy===bcBan)bcEnemy=''")+'</div>'+
- '<article><b>'+(bcMode===6?'گزینه‌های پیشنهادی':'ترکیب پیشنهادی')+'</b><div class="bcPicks">'+picks.map(bcPick).join('')+'</div><p>'+p[3]+'</p>'+(enemy?'<p>مقابل '+esc(bcEnemy)+'، '+esc(picks[0])+' را امتحان کن. '+enemy[4]+'</p>':'')+
- (bcMode===6?'':'<div class="bcTop"><small>گزینه برای بن در درفت</small><b dir="ltr">'+esc(ban)+'</b></div>')+'</article><small>پیشنهاد تجربی بر پایهٔ نقش و زمین است. برای دیدن تجهیزات، براولر را لمس کن.</small>'
-}
 function bcCompare(){
  let a=[bcL,bcR],h='<div class="bcPair">'+a.map((n,i)=>bcSelector(i?'براولر دوم':'براولر اول',bcNames,bcNames.indexOf(n),i?'bcR=bcNames[this.value]':'bcL=bcNames[this.value]')).join('')+'</div>'
  if(bcL===bcR)return h+'دو براولر متفاوت انتخاب کن.'
  let rows=a.map(n=>{let [id,role,g,s]=bcRoster[n],r=bcRoles[role];return [r[0],r[1],g[0]||'—',s[0]||'—',r.slice(2,4).filter(x=>x!==n).join(' / ')]})
  return h+'<div class="bcPair">'+a.map(n=>'<div>'+face(n)+'</div>').join('')+'</div><article>'+['نقش','کاربرد','گجت نمونه','استار پاور نمونه','کانتر احتمالی نقش'].map((t,i)=>'<div class="bcCaption">'+t+'</div><div class="bcPair">'+rows.map(r=>'<bdi>'+esc(r[i])+'</bdi>').join('')+'</div>').join('')+'</article><small>مشخصات از BrawlAPI است و ممکن است با تغییرات بازی فرق کند. کانترها پیشنهاد نقش‌محورند.</small>'
 }
-function coachView(){return '<section class="bc"><h2>دستیار بازی</h2><div class="bcTabs">'+['رویدادها','درفت و ترکیب','مقایسه'].map((t,i)=>'<button aria-pressed="'+(i===bcState)+'" onclick="bcState='+i+';bcRefresh()">'+t+'</button>').join('')+'</div>'+(bcState===0?bcList():bcState===1?bcDraft():bcCompare())+'</section>'}
+function coachView(){return '<section class="bc"><h2>دستیار بازی</h2><div class="bcTabs">'+['رویدادها','درفت و ترکیب','مقایسه'].map((t,i)=>'<button aria-pressed="'+(i===bcState)+'" onclick="bcState='+i+';bcRefresh()">'+t+'</button>').join('')+'</div>'+(bcState===0?bcList():bcState===1?draft13():bcCompare())+'</section>'}
