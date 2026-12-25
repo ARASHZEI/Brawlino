@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://brawlino.stunningcarrot32.chatgpt.site"><img src="docs/assets/brand-banner.png" alt="Brawlino — Read the game. Make your move." width="800"></a>
+  <a href="https://brawlino.stunningcarrot32.chatgpt.site"><img src="docs/assets/brand-banner-header.png" alt="Brawlino — Read the game. Make your move." width="800"></a>
 </p>
 
 <h1 align="center">براولینو | BRAWLINO</h1>
