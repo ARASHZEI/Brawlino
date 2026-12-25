@@ -7,16 +7,18 @@ function badge(v,best=false){
  return '<img class="tier14" src="'+badges[i]+'" alt="'+tiers[i]+'" title="'+tiers[i]+'">'
 }
 function passport(v){
- const top=v.brawlers?.[0],id=top?.id||faceId(top?.name),img=art[id]||'https://cdn.brawlify.com/brawlers/model/'+Number(id)+'.png'
+ const top=v.brawlers?.[0]
+ const icon=Number(v.icon?.id??v.icon)
+ const avatar=Number.isSafeInteger(icon)&&icon>0?'<img class="player15" alt="آواتار داخل بازی" src="https://cdn.brawlify.com/profile-icons/regular/'+icon+'.png" onload="this.nextElementSibling.hidden=true" onerror="this.hidden=true;this.nextElementSibling.hidden=false">':''
  let val=n=>Number.isFinite(n)?fa(n):'—'
- const tile=(key,title,n)=>'<div>'+ico(key)+'<span><small>'+title+'</small><strong>'+val(n)+'</strong></span></div>'
+ const tile=(key,title,n)=>'<div>'+gameIcon(key)+'<span><small>'+title+'</small><strong>'+val(n)+'</strong></span></div>'
  const level=b=>'<div>'+(badge(v,b)||ico('shield'))+'<span><small>'+(b?'رکورد رنکد':'رنکد فعلی')+'</small><strong>'+val(b?v.bestElo:v.elo)+'</strong></span></div>'
  return `<section class="pass14">
- <div class="identity14">${Number.isInteger(v.icon)?'<img src="https://cdn.brawlify.com/profile-icons/regular/'+v.icon+'.png" onerror="this.remove()" alt="">':face(top?.name)}<div><bdi>${esc(v.name)}</bdi><small dir="ltr">${esc(v.tag)}</small></div></div>
- <div class="hero14">${id?'<img alt="" src="'+img+'" onerror="this.onerror=null;this.src=faces['+Number(id)+']||pics[0]">':''}
- <div class="stack14">${tile('trophy','کاپ',v.cups)+tile('crown','بیشترین کاپ',v.peak)+tile('award','پرستیژ',v.prestige)+tile('lock-open','براولرها',v.count)}</div>
- ${top?'<div class="main14">'+face(top.name)+'<span><bdi>'+esc(top.name)+'</bdi><small>'+ico('trophy')+val(top.cups)+'</small></span></div>':''}</div>
- <div class="wins14">${tile('swords','برد ۳×۳',v.wins)+tile('users-round','دونفره',v.duo)+tile('user-round','انفرادی',v.solo)}</div>
+ <div class="identity14"><div><bdi>${esc(v.name)}</bdi><small dir="ltr">${esc(v.tag)}</small></div></div>
+ <div class="hero14"><div class="portrait15">${avatar}<span ${avatar?'hidden':''}>${ico('user-round')}<small>آواتار در دسترس نیست</small></span></div>
+ <div class="stack14">${tile('trophy','کاپ',v.cups)+tile('trophy','بیشترین کاپ',v.peak)+tile('prestige','پرستیژ',v.prestige)+tile('Unlocked','براولرها',v.count)}</div>
+ ${top?'<div class="main14">'+face(top.name)+'<span><small>براولر برتر</small><bdi>'+esc(top.name)+'</bdi><small>'+ico('trophy')+val(top.cups)+'</small></span></div>':''}</div>
+ <div class="wins14">${tile('3v3','برد ۳×۳',v.wins)+tile('48000009','دونفره',v.duo)+tile('48000006','انفرادی',v.solo)}</div>
  <div class="levels14">${level(false)+level(true)}</div>
  <small>${esc(v.club||'بدون کلن')}${v.elo==null||v.bestElo==null?' · خط تیره یعنی داده نرسیده':''}</small></section>`
 }

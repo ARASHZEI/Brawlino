@@ -1,4 +1,4 @@
-const icons=ICONPACK, art=ARTPACK,ico=k=>icons[k]||''
+const icons=ICONPACK, art=ARTPACK,gameIcon=k=>'<img class="game15" alt="" src="'+art[k]+'">',ico=k=>k==='trophy'?gameIcon(k):icons[k]||''
 let mine=read('mine12',null),rival=null,loadingStats=false,online=null
 function head(){
 $('status').innerHTML=profile.tag?ico('trophy')+' '+fa(profile.cups):ico('user-round')+' پروفایل'
