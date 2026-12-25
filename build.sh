@@ -1,5 +1,6 @@
 #!/bin/bash
 set -eu
+python3 pack.py
 S=$ANDROID_HOME
 B=$S/build-tools/35.0.0
 J=$S/platforms/android-35/android.jar
@@ -10,5 +11,5 @@ javac -source 8 -target 8 -classpath "$J" -d out/classes Main.java
 (cd out && zip -q raw.apk classes.dex)
 "$B/zipalign" -f 4 out/raw.apk out/aligned.apk
 if [ ! -f test.jks ]; then keytool -genkeypair -keystore test.jks -storepass android -alias test -keyalg RSA -keysize 2048 -validity 10000 -dname CN=TeamyarTest; fi
-"$B/apksigner" sign --ks test.jks --ks-pass pass:android --out out/Teamyar-1.0.apk out/aligned.apk
-"$B/apksigner" verify --verbose out/Teamyar-1.0.apk
+"$B/apksigner" sign --ks test.jks --ks-pass pass:android --out out/Teamyar-1.1.apk out/aligned.apk
+"$B/apksigner" verify --verbose out/Teamyar-1.1.apk
