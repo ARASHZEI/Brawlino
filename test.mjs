@@ -72,3 +72,54 @@ assert.equal(both[0].list[0][1],'New')
 let player14=await lookup('player','#PPP')
 assert.deepEqual([player14.rank,player14.elo,player14.bestRank,player14.bestElo],[20,10600,21,12000])
 console.log('rank, roster, cache & 429 fallback OK')
+// Full individual tournament with scoped staff permissions.
+let big
+async function play15(user,cmd,args={},deny=false){
+ const res=await (await worker.fetch(new Request('https://localhost',{method:'POST',
+ headers:{Authorization:'Bearer '+user.toString(16).padStart(64,'0')},
+ body:JSON.stringify({op:'arena',id:big?.id,p:{arenaVersion:2,cmd,rev:big?.rev,...args}})}),{DB})).json()
+ if(deny){assert(res.error,cmd);return}
+ assert(!res.error,res.error)
+ big=res.cups[0]
+ if(big)assert(!JSON.stringify(big).includes('"owner"'))
+}
+await play15(500,'create',{capacity:129,cup:'bad'},true)
+await play15(500,'create',{capacity:128,cup:'big',solo:true})
+assert.equal(big.games.length,127)
+assert(!(await req13(0,{cmd:'list'})).cups.some(x=>x.id===big.id))
+await play15(501,'apply',{name:'judge'})
+const judgeId=big.staff[0].id
+await play15(502,'apply',{name:'admin'})
+const adminId=big.staff[0].id
+await play15(502,'admin',{staffId:adminId},true)
+await play15(500,'admin',{staffId:adminId})
+await play15(500,'ref',{staffId:judgeId,slot:0})
+await play15(502,'close',{},true)
+for(let i=0;i<128;i++)await play15(i,'join',{team:'P'+i,tag:'#PPP'+i.toString(2).replaceAll('1','P')})
+await play15(300,'join',{team:'extra',tag:'#GGG'},true)
+for(let slot=0;slot<127;slot++){
+ const [a,b]=slot<64?[2*slot,2*slot+1]:[big.games[2*slot-128].winner,big.games[2*slot-127].winner]
+ await play15(a,'vote',{slot,win:a})
+ await play15(b,'vote',{slot,win:slot<2?b:a})
+ if(slot===0)await play15(501,'decide',{slot,win:a})
+ if(slot===1){
+  await play15(501,'decide',{slot,win:a},true)
+  await play15(502,'decide',{slot,win:a})
+ }
+}
+assert.equal(big.games[126].winner,0)
+await play15(500,'dismiss',{staffId:adminId})
+await play15(500,'close')
+console.log('128 entrants, 127 matches, judge scope, admin and legacy isolation OK')
+assert.equal((await lookup('rankMe','#PPP')).items[0].elo,10600)
+assert((await lookup('rankMe','#PPY')).error)
+assert.equal((await lookup('unrank')).items.length,0)
+for(let i=0;i<26;i++)db.prepare('INSERT INTO ladder16 VALUES(?,?,?,?,?,?)').run('dev'+i,'#P'+i,'Player',1000+i,1,Date.now())
+db.prepare('INSERT INTO ladder16 VALUES(?,?,?,?,?,?)').run('expired','#old','Old',30000,22,Date.now()-604800001)
+db.prepare('INSERT INTO ladder16 VALUES(?,?,?,?,?,?)').run('dupe','#P25','Old',29000,22,Date.now()-1000)
+const ladder=(await lookup('ladder')).items
+assert.equal(ladder.length,20)
+assert.equal(ladder[0].elo,1025)
+assert.equal(ladder[19].elo,1006)
+assert.equal(ladder[0].owner,undefined)
+console.log('Ranked limit, verified score, expiry, distinct tags and removal OK')

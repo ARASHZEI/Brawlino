@@ -1,0 +1,17 @@
+.arenaLinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.pass14[class*="skin"]{background:linear-gradient(180deg,#0b0c1a55,#090a16a8),var(--card-art) center/cover;box-shadow:inset 0 0 0 2px var(--card-accent),0 10px 24px #0007}
+.pass14[class*="skin"] .identity14 bdi,.pass14[class*="skin"] .mark15{color:var(--card-accent);text-shadow:0 2px 6px #000}
+.pass14[class*="skin"] .stack14>div,.pass14[class*="skin"] .wins14>div,.pass14[class*="skin"] .levels14>div,.pass14[class*="skin"] .main14{background:#121321db;border-color:#ffffff55}
+.themeBox17{margin:12px 0}.themeBox17 summary{padding:9px 0;font-weight:bold}
+.themes15{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:9px 0}
+.themes15 button{background:linear-gradient(#12131b25,#101018b5),var(--card-art) center/cover;border:1px solid #ffffff44;min-height:57px;color:white;text-shadow:0 1px 5px #000;font-weight:bold;font-size:12px}
+.themes15 button[aria-pressed=true]{border:2px solid var(--card-accent);color:var(--card-accent)}
+.medals15 span{border:1px solid #ffd47888;background:linear-gradient(135deg,#402c10f2,#161219ef);color:#ffe49e}
+#celebrate17{position:fixed;z-index:90;top:15%;left:50%;max-width:90%;width:max-content;text-align:center;padding:15px 20px;color:#ffe49e;background:#171720;border:2px solid #ffc735;border-radius:20px;box-shadow:0 0 36px #ffc73544;pointer-events:none;animation:celebrate17 1.7s ease both}
+@keyframes celebrate17{0%{opacity:0;transform:translate(-50%,12px) scale(.9)}15%,82%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-12px)}}
+@keyframes intro17{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+body:not(.noMotion17) header img{animation:intro17 .35s ease-out}
+body:not(.noMotion17) button:active{scale:.98}
+body:not(.noMotion17) .atlasTile17,body:not(.noMotion17) .mapTile17,body:not(.noMotion17) .themes15 button{transition:filter .15s,scale .15s}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0s!important;transition-duration:0s!important;scroll-behavior:auto!important}}
+body.noMotion17 *,body.noMotion17 *::before,body.noMotion17 *::after{animation-duration:0s!important;transition-duration:0s!important;scroll-behavior:auto!important}

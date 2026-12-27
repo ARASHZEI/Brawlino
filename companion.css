@@ -1,0 +1,31 @@
+.tree15{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;align-items:center;margin:20px 0}
+.tree15 article,.crown15{background:#202637;border:1px solid #434c66;border-radius:15px;padding:10px;overflow-wrap:anywhere;position:relative;font-size:13px}
+.tree15 article+article{margin-top:22px}
+.tree15 article div{padding:8px 0;border-bottom:1px solid #414a62}
+.tree15 strong,.crown15{color:#ffcb46}
+.tree15 .won15{color:#97f4b7;font-weight:bold}
+.tree15>div{position:relative}
+.tree15>div:after{content:'';position:absolute;left:-14px;top:24%;height:52%;width:13px;border:2px solid #ffcb46;border-right:0}
+.tree15>article:before{content:'';position:absolute;right:-15px;top:50%;width:14px;border-top:2px solid #ffcb46}
+.crown15{text-align:center;margin:14px 0}
+.compare15{display:grid;justify-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
+.cardHead15,.themes15,.mark15,.fav15{display:flex;align-items:center;gap:6px}
+.cardHead15{justify-content:space-between;margin-top:12px}
+.themes15 button{flex:1;padding:6px 2px;font-size:13px}
+.themes15 [aria-pressed=true]{color:#ffcf53;box-shadow:inset 0 0 0 1px currentColor}
+.mark15{direction:ltr;letter-spacing:2px;font:bold 11px sans-serif;color:#ffc735}
+.mark15 img{width:30px;border-radius:8px}
+.fav15{margin:10px 0}
+.pass14.skin0{background:radial-gradient(ellipse at 86% 38%,#975718,transparent 52%),linear-gradient(130deg,#171822,#252536);box-shadow:inset 0 0 0 2px #ffc735aa}
+.skin0 .identity14 bdi{color:#ffd75e}
+.pass14.skin1{background:radial-gradient(ellipse at 82% 36%,#007986,transparent 55%),linear-gradient(140deg,#081833,#123765);box-shadow:inset 0 0 0 2px #5feaff99}
+.skin1 .identity14 bdi{color:#8df9ff}
+.pass14 small{color:#f6f5fb}
+.tree15{row-gap:32px}.last15{grid-column:1/-1}.rounds15{flex-wrap:wrap}.tree15 small{font-size:11px}
+.medals15{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.medals15 span{padding:4px 7px;background:#140f20ac;color:#ffda75;font-size:12px;border-radius:8px}
+.goals15 summary{cursor:pointer;padding:13px 0}
+.goals15 div{margin-top:12px}
+.goals15 small,.goals15 progress{display:block;width:100%;accent-color:#ffc735}
+.taking15 nav,.taking15 header,.taking15 #toast{visibility:hidden}
+#save15{display:block;text-align:center;background:#ffc735;color:#151720;font-weight:bold;margin:10px 0;min-height:48px}

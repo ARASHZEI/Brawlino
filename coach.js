@@ -20,7 +20,7 @@ const bcPlans=[
 ]
 const bcTerrain=[['متعادل','','Crow'],['باز','Piper Belle Brock','Angelo'],['پردیوار','Rico Tick Dynamike','Mortis'],['بوته‌دار','Rosa Tara Shelly','Sandy']]
 const bcNames=Object.keys(bcRoster)
-let bcState=0,bcMode=0,bcMap=0,bcEnemy='',bcL='Shelly',bcR='Spike',bcBan='',bcBusy=false,bcItems=[],bcLast=0,bcError='',bcTimer
+let bcState=0,bcMode=0,bcMap=0,bcEnemy='',bcBan='',bcBusy=false,bcItems=[],bcLast=0,bcError='',bcTimer
 function bcTime(t){return Date.parse(String(t).replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/,'$1-$2-$3T$4:$5:$6'))}
 function bcModeFor(e){let m=String(e.event?.mode).toLowerCase();return bcPlans.findIndex(p=>m.includes(p[1]))}
 function bcRefresh(){if(page==='coach')render()}
@@ -51,17 +51,27 @@ function bcList(){
  }).join('')+'<button class="full lime" onclick="bcState=1;bcRefresh()">انتخاب مود و ترکیب پیشنهادی</button>'
 }
 function bcSelector(title,options,curr,action){return '<label>'+title+'<select onchange="'+action+';bcRefresh()">'+options.map((n,i)=>'<option value="'+i+'" '+(i===curr?'selected':'')+'>'+esc(n||'انتخاب نشده')+'</option>').join('')+'</select></label>'}
-function bcPick(name){return '<button class="bcPick" onclick="bcL=bcNames['+bcNames.indexOf(name)+'];if(bcL===bcR)bcR=bcL===\'Spike\'?\'Shelly\':\'Spike\';bcState=2;bcRefresh()">'+face(name)+'<br>'+esc(name)+'<small>'+bcRoles[bcRoster[name][1]][0]+'</small></button>'}
-function bcCompare(){
- let a=[bcL,bcR],h='<div class="bcPair">'+a.map((n,i)=>bcSelector(i?'براولر دوم':'براولر اول',bcNames,bcNames.indexOf(n),i?'bcR=bcNames[this.value]':'bcL=bcNames[this.value]')).join('')+'</div>'
- if(bcL===bcR)return h+'دو براولر متفاوت انتخاب کن.'
- let rows=a.map(n=>{let [id,role,g,s]=bcRoster[n],r=bcRoles[role];return [r[0],r[1],g[0]||'—',s[0]||'—',r.slice(2,4).filter(x=>x!==n).join(' / ')]})
- return h+'<div class="bcPair">'+a.map(n=>'<div>'+face(n)+'</div>').join('')+'</div><article>'+['نقش','کاربرد','گجت نمونه','استار پاور نمونه','کانتر احتمالی نقش'].map((t,i)=>'<div class="bcCaption">'+t+'</div><div class="bcPair">'+rows.map(r=>'<bdi>'+esc(r[i])+'</bdi>').join('')+'</div>').join('')+'</article><small>مشخصات از BrawlAPI است و ممکن است با تغییرات بازی فرق کند. کانترها پیشنهاد نقش‌محورند.</small>'
+function bcPick(name){
+ return `<button class="bcPick" onclick="addSuggestion(${bcNames.indexOf(name)})">${face(name)}<br>${esc(name)}<small>${bcRoles[bcRoster[name][1]][0]}</small></button>`
 }
-function coachView(){return '<section class="bc"><h2>دستیار بازی</h2><div class="bcTabs">'+['رویدادها','درفت و ترکیب','مقایسه','ابزارها'].map((t,i)=>'<button aria-pressed="'+(i===bcState)+'" onclick="bcState='+i+';bcRefresh()">'+t+'</button>').join('')+'</div>'+(bcState===0?bcList():bcState===1?draft13():bcState===2?bcCompare():tools13())+'</section>'}
-function tools13(){return '<h3>ابزارهای آنلاین</h3><p class="muted">صفحه اصلی هر سایت داخل برنامه باز می‌شود. انتخاب‌ها و تگت خودکار به سایت فرستاده نمی‌شوند.</p>'+[
-['swords','شبیه‌ساز پیک و بن','PL Prodigy','https://powerleagueprodigy.com/plprodigy'],
-['panels-top-left','تخته تاکتیکی درفت','PL Prodigy','https://powerleagueprodigy.com/draftboard'],
-['chart-no-axes-column','رتبه‌بندی براولرها','Brawl Time Ninja','https://brawltime.ninja/tier-list/brawler'],
-['map','مپ‌های امروز و انتخاب‌ها','Brawlify','https://brawlify.com/maps']
-].map(([icon,t,site,href])=>`<a class="quick tool13" href="${href}">${ico(icon)}<span>${t}<small dir="ltr">${site}</small></span>${ico('chevron-left')}</a>`).join('')}
+function addSuggestion(i){
+ const slot=roles13.slice(0,bcMode===6?1:3).indexOf('')
+ if(slot<0)return msg('اول یکی از انتخاب‌ها را پاک کن')
+ pickSlot=slot;setPick(i)
+}
+const assistantLinks=[
+ ['swords','شبیه‌ساز پیک و بن','PL Prodigy','https://powerleagueprodigy.com/plprodigy','نقشه و انتخاب‌های حریف را وارد کن تا گزینه‌های پیک و بن را بررسی کنی.'],
+ ['panels-top-left','تخته درفت','PL Prodigy','https://powerleagueprodigy.com/draftboard','چیدمان دو تیم و بن‌ها را کنار هم بچین و سناریوی بعدی را تمرین کن.'],
+ ['chart-no-axes-column','رتبه‌بندی براولرها','Brawl Time Ninja','https://brawltime.ninja/tier-list/brawler','نرخ برد و میزان استفاده از براولرها را برای انتخاب مناسب‌تر ببین.'],
+ ['map','مپ‌های امروز','Brawlify','https://brawlify.com/maps','نقشه‌های فعال امروز را باز کن و انتخاب‌های مناسب هر مپ را ببین.']
+]
+function toolLink(i){
+ const [icon,title,site,href,desc]=assistantLinks[i]
+ return `<a class="quick tool13 link${i}" href="${href}">${ico(icon)}<span>${title} · <bdi>${site}</bdi><small>${desc}</small></span>${ico('chevron-left')}</a>`
+}
+function coachView(){
+ const tabs=['رویدادها','درفت و ترکیب','ابزارها'].map((t,i)=>`<button aria-pressed="${i===bcState}" onclick="bcState=${i};bcRefresh()">${t}</button>`).join('')
+ const body=bcState===0?toolLink(3)+bcList():bcState===1?draft13()+'<h3>تمرین درفت با Prodigy</h3>'+toolLink(0)+toolLink(1):
+ '<h3>ابزارهای آنلاین</h3><small>این ابزارها داخل برنامه باز می‌شوند. تگ و انتخاب‌های تو خودکار ارسال نمی‌شوند.</small>'+[0,1,2,3].map(toolLink).join('')
+ return `<section class="bc"><h2>دستیار بازی</h2><div class="atlasShort17"><button onclick="openAtlas(0)">دانشنامه براولرها</button><button onclick="openAtlas(1)">مرکز نقشه‌ها</button></div><div class="bcTabs">${tabs}</div>${body}</section>`
+}

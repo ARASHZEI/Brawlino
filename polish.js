@@ -1,26 +1,44 @@
 const badges=RANKPACK
 const tiers=['BRONZE','SILVER','GOLD','DIAMOND','MYTHIC','LEGENDARY','MASTERS'].flatMap(x=>['I','II','III'].map(n=>x+' '+n)).concat('PRO')
-function badge(v,best=false){
+function rankIndex(v,best=false){
  let n=v?.[best?'bestRank':'rank'],s=v?.[best?'bestRankName':'rankName']
  let i=s?tiers.indexOf(String(s).toUpperCase().replaceAll('_',' ').replace(/^MASTER /,'MASTERS ')):Number(n)-1
+ return Number.isInteger(i)&&tiers[i]?i:-1
+}
+function badge(v,best=false){
+ let i=rankIndex(v,best),s=v?.[best?'bestRankName':'rankName']
  if(!badges[i])return s?esc(s):''
  return '<img class="tier14" src="'+badges[i]+'" alt="'+tiers[i]+'" title="'+tiers[i]+'">'
 }
+let cardPlayer
 function passport(v){
+ cardPlayer=v
+ const medals=medals15(v)
+ const theme=chosenTheme17(),fav=read('fav15:'+v.tag,'')
+
  const top=v.brawlers?.[0]
  const icon=Number(v.icon?.id??v.icon)
  const avatar=Number.isSafeInteger(icon)&&icon>0?'<img class="player15" alt="آواتار داخل بازی" src="https://cdn.brawlify.com/profile-icons/regular/'+icon+'.png" onload="this.nextElementSibling.hidden=true" onerror="this.hidden=true;this.nextElementSibling.hidden=false">':''
  let val=n=>Number.isFinite(n)?fa(n):'—'
  const tile=(key,title,n)=>'<div>'+gameIcon(key)+'<span><small>'+title+'</small><strong>'+val(n)+'</strong></span></div>'
  const level=b=>'<div>'+(badge(v,b)||ico('shield'))+'<span><small>'+(b?'رکورد رنکد':'رنکد فعلی')+'</small><strong>'+val(b?v.bestElo:v.elo)+'</strong></span></div>'
- return `<section class="pass14">
+ return `<div id="battle15">
+ <div class="cardHead15"><b>بتل کارت</b><button onclick="copyStats()">کپی آمار</button></div>
+
+ <section class="pass14 skin${theme}" style="${themeStyle17(theme)}">
+ <div class="mark15"><img src="BRANDIMAGE" alt=""> BRAWLINO</div>
  <div class="identity14"><div><bdi>${esc(v.name)}</bdi><small dir="ltr">${esc(v.tag)}</small></div></div>
  <div class="hero14"><div class="portrait15">${avatar}<span ${avatar?'hidden':''}>${ico('user-round')}<small>آواتار در دسترس نیست</small></span></div>
  <div class="stack14">${tile('trophy','کاپ',v.cups)+tile('trophy','بیشترین کاپ',v.peak)+tile('prestige','پرستیژ',v.prestige)+tile('Unlocked','براولرها',v.count)}</div>
  ${top?'<div class="main14">'+face(top.name)+'<span><small>براولر برتر</small><bdi>'+esc(top.name)+'</bdi><small>'+ico('trophy')+val(top.cups)+'</small></span></div>':''}</div>
  <div class="wins14">${tile('3v3','برد ۳×۳',v.wins)+tile('48000009','دونفره',v.duo)+tile('48000006','انفرادی',v.solo)}</div>
  <div class="levels14">${level(false)+level(true)}</div>
- <small>${esc(v.club||'بدون کلن')}${v.elo==null||v.bestElo==null?' · خط تیره یعنی داده نرسیده':''}</small></section>`
+ ${fav?`<div class="fav15">${face(fav)} براولر محبوب <bdi>${esc(fav)}</bdi></div>`:''}
+ ${medals.strip}
+ <small>${esc(v.club||'بدون کلن')}${v.elo==null||v.bestElo==null?' · خط تیره یعنی داده نرسیده':''}</small></section>
+ <a id="save15" href="brawlino://save-card">ذخیره تصویر کارت (PNG)</a>
+ ${themePanel17(theme)}
+ <button class="full" onclick="openPick(0,'favorite')">${fav?'تغییر':'انتخاب'} براولر محبوب</button>${medals.panel}</div>`
 }
 const waiting14=new Map(),memory14=new Map()
 let iranTime=0,search14=0,sortElo=false

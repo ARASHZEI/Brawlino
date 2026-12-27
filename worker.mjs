@@ -15,12 +15,12 @@ if(rows.length)await db.batch([...rows,q('DELETE FROM samples WHERE stamp<?',now
 }
 let ready=false
 const pending=new Map(), limits=new Map()
-const schema=["CREATE TABLE IF NOT EXISTS snapshots(k TEXT PRIMARY KEY, ts INTEGER, body TEXT);","CREATE TABLE IF NOT EXISTS posts(id TEXT PRIMARY KEY, owner TEXT, body TEXT, expires INTEGER);", "CREATE INDEX IF NOT EXISTS recent ON posts(expires);", "CREATE UNIQUE INDEX IF NOT EXISTS pertype ON posts(owner,json_extract(body,'$.kind'));", "CREATE TABLE IF NOT EXISTS flags(id TEXT, reporter TEXT, PRIMARY KEY(id,reporter));", "CREATE TABLE IF NOT EXISTS bans(owner TEXT PRIMARY KEY);", "CREATE TABLE IF NOT EXISTS cups(id TEXT PRIMARY KEY,host TEXT UNIQUE,created INTEGER,rev INTEGER,body TEXT);", "CREATE INDEX IF NOT EXISTS cups_date ON cups(created);", "CREATE TABLE IF NOT EXISTS kudos(owner TEXT, voter TEXT,PRIMARY KEY(owner,voter));", "CREATE TABLE IF NOT EXISTS samples(map TEXT,mode TEXT,stamp INTEGER,teams TEXT,PRIMARY KEY(map,mode,stamp,teams));", "CREATE INDEX IF NOT EXISTS samples_age ON samples(stamp);"]
+const schema=["CREATE TABLE IF NOT EXISTS ladder16(owner TEXT PRIMARY KEY,tag TEXT NOT NULL,name TEXT NOT NULL,elo INTEGER NOT NULL,level INTEGER,stamp INTEGER NOT NULL);","CREATE TABLE IF NOT EXISTS snapshots(k TEXT PRIMARY KEY, ts INTEGER, body TEXT);","CREATE TABLE IF NOT EXISTS posts(id TEXT PRIMARY KEY, owner TEXT, body TEXT, expires INTEGER);", "CREATE INDEX IF NOT EXISTS recent ON posts(expires);", "CREATE UNIQUE INDEX IF NOT EXISTS pertype ON posts(owner,json_extract(body,'$.kind'));", "CREATE TABLE IF NOT EXISTS flags(id TEXT, reporter TEXT, PRIMARY KEY(id,reporter));", "CREATE TABLE IF NOT EXISTS bans(owner TEXT PRIMARY KEY);", "CREATE TABLE IF NOT EXISTS cups(id TEXT PRIMARY KEY,host TEXT UNIQUE,created INTEGER,rev INTEGER,body TEXT);", "CREATE INDEX IF NOT EXISTS cups_date ON cups(created);", "CREATE TABLE IF NOT EXISTS kudos(owner TEXT, voter TEXT,PRIMARY KEY(owner,voter));", "CREATE TABLE IF NOT EXISTS samples(map TEXT,mode TEXT,stamp INTEGER,teams TEXT,PRIMARY KEY(map,mode,stamp,teams));", "CREATE INDEX IF NOT EXISTS samples_age ON samples(stamp);"]
 export default {async fetch(req,e,ctx){
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type,Authorization','Access-Control-Allow-Methods':'POST,OPTIONS','Cache-Control':'no-store'}
 const reply=o=>Response.json(o,{headers}),bad=error=>reply({error})
 if(req.method==='OPTIONS')return new Response(null,{headers})
-if(req.method==='GET')return reply({version:'1.4',database:!!e.DB,stats:!!e.BS_TOKEN})
+if(req.method==='GET')return reply({version:'1.6',database:!!e.DB,stats:!!e.BS_TOKEN})
 if(req.method!=='POST'||Number(req.headers.get('content-length'))>4096)return bad('درخواست نامعتبر')
 try{
 if(!e.DB)return bad('اتصال D1 با نام DB را تنظیم کن')
@@ -40,32 +40,52 @@ if(op==='meta'){
 }
 if(op==='arena'){
 let {cmd='list',cup,team,slot,win,rev,room}=p||{}
+const modern=p?.arenaVersion===2
+const sizes=[4,8,16,32,64,128]
 let clean=t=>typeof t==='string'&&t.trim()&&t.length<=24&&!/[<>\u202a-\u202e]/.test(t)
 if(cmd==='create'){
+const capacity=modern?(p.capacity??4):4
+if(!sizes.includes(capacity))return bad('ظرفیت نامعتبر')
 if(!clean(cup))return bad('نام مسابقه را بررسی کن')
 await q('DELETE FROM cups WHERE created<?',now-1209600000).run()
-await q('INSERT OR IGNORE INTO cups VALUES(?,?,?,?,?)',crypto.randomUUID(),me,now,0,JSON.stringify({name:cup,teams:[],games:[{},{},{}]})).run()
+await q('INSERT OR IGNORE INTO cups VALUES(?,?,?,?,?)',crypto.randomUUID(),me,now,0,JSON.stringify({name:cup,capacity,solo:modern&&p.solo===true,teams:[],games:Array.from({length:capacity-1},()=>({}))})).run()
 if(!(await q('SELECT id FROM cups WHERE host=? AND created=?',me,now).first()))return bad('اول مسابقه قبلی خود را ببند')
 }else if(cmd!=='list'){
 let row=await q('SELECT * FROM cups WHERE id=?',id).first()
-if(!row||row.rev!==rev)return bad('جدول تغییر کرده؛ تازه‌سازی کن')
+if(!row||row.created<=now-1209600000||row.rev!==rev)return bad('جدول تغییر کرده؛ تازه‌سازی کن')
 let c=JSON.parse(row.body),host=row.host===me||mod
+const n=c.capacity||4, staff=c.staff??=[], person=staff.find(x=>x.owner===me)
+if(!modern&&(n!==4||c.solo))return bad('نسخه تازه براولینو لازم است')
+const manager=host||person?.admin===true
 if(cmd==='close'&&host)await q('DELETE FROM cups WHERE id=? AND rev=?',id,rev).run()
 else{
-if(cmd==='join'){
-if(c.teams.length>=4||!clean(team)||!/^#[0289PYLQGRJCUV]{3,15}$/.test(p.tag)||c.teams.some(t=>t.owner===me||t.tag===p.tag||t.name===team))return bad('تیم تکراری، ظرفیت تکمیل یا تگ نامعتبر')
+if(cmd==='apply'&&modern&&!host&&!person&&staff.length<64&&clean(p.name)){
+ staff.push({name:p.name,owner:me,id:crypto.randomUUID(),admin:false})
+}else if(['admin','dismiss','ref'].includes(cmd)&&modern&&row.host===me){
+ const target=staff.find(x=>x.id===p.staffId)
+ if(cmd==='ref'&&Number.isInteger(slot)&&slot>=0&&slot<n-1&&(target||p.staffId==='')&&c.games[slot].winner==null){
+  c.games[slot].judge=target?.id
+ }else if(target&&cmd==='admin')target.admin=!target.admin
+ else if(target&&cmd==='dismiss'){
+  c.staff=staff.filter(x=>x!==target)
+  for(const g of c.games)if(g.judge===target.id)delete g.judge
+ }else return bad('درخواست نامعتبر')
+}else if(cmd==='join'){
+if(c.teams.length>=n||!clean(team)||!/^#[0289PYLQGRJCUV]{3,15}$/.test(p.tag)||c.teams.some(t=>t.owner===me||t.tag===p.tag||t.name===team))return bad('تیم تکراری، ظرفیت تکمیل یا تگ نامعتبر')
 c.teams.push({name:team,tag:p.tag,owner:me})
-}else if(cmd==='leave'&&c.teams.length<4)c.teams=c.teams.filter(x=>x.owner!==me)
+}else if(cmd==='leave'&&c.teams.length<n)c.teams=c.teams.filter(x=>x.owner!==me)
 else{
-if(![0,1,2].includes(slot)||c.teams.length!==4)return bad('جدول آماده نیست')
-let g=c.games[slot],pair=slot===2?[c.games[0].winner,c.games[1].winner]:[slot*2,slot*2+1]
+if(!Number.isInteger(slot)||slot<0||slot>=n-1||c.teams.length!==n)return bad('جدول آماده نیست')
+let g=c.games[slot],base=2*slot-n
+let pair=base<0?[slot*2,slot*2+1]:[c.games[base].winner,c.games[base+1].winner]
+const official=manager||!!person&&person.id===g.judge
 if(!pair.every(Number.isInteger)||g.winner!=null)return bad('این بازی فعال نیست')
 let ix=pair.find(x=>c.teams[x].owner===me)
-if(cmd==='room'&&ix!=null&&/^X[A-Z0-9]{5,11}$/.test(room))g.room=room
+if(cmd==='room'&&(ix!=null||official)&&/^X[A-Z0-9]{5,11}$/.test(room))g.room=room
 else if(cmd==='vote'&&ix!=null&&pair.includes(win)){
 g.votes??={};g.votes[ix]=win
 if(pair.every(x=>g.votes[x]===win)){g.winner=win;g.time=now}
-}else if(cmd==='decide'&&host&&pair.includes(win)&&pair.every(x=>g.votes?.[x]!=null)){
+}else if(cmd==='decide'&&official&&pair.includes(win)&&pair.every(x=>g.votes?.[x]!=null)){
 g.winner=win;g.time=now;g.referee=true
 }else return bad('این عملیات مجاز نیست')
 }
@@ -73,13 +93,30 @@ let up=await q('UPDATE cups SET rev=rev+1,body=? WHERE id=? AND rev=?',JSON.stri
 if(up.meta?.changes===0)return bad('جدول تغییر کرده؛ تازه‌سازی کن')
 }}
 let rows=(await q('SELECT * FROM cups WHERE created>? ORDER BY created DESC LIMIT 50',now-1209600000).all()).results
-return reply({cups:rows.map(r=>{let c=JSON.parse(r.body)
-return {...c,id:r.id,rev:r.rev,host:r.host===me||mod,teams:c.teams.map(t=>({tag:t.tag,name:t.name,mine:t.owner===me}))}})})
+return reply({arenaVersion:2,cups:rows.map(r=>{
+ const {staff=[],teams,...c}=JSON.parse(r.body)
+ const owner=r.host===me
+ const visible=staff.filter(x=>owner||x.owner===me||x.admin||c.games.some(g=>g.judge===x.id))
+ return {...c,id:r.id,rev:r.rev,creator:owner,host:owner||mod,
+  staff:visible.map(x=>({id:x.id,name:x.name,admin:x.admin,mine:x.owner===me})),
+  teams:teams.map(t=>({tag:t.tag,name:t.name,mine:t.owner===me}))}
+}).filter(c=>modern||(!c.solo&&(c.capacity||4)===4))})
 }
-if(['player','iran','club','events','roster'].includes(op)){
+async function ladder16(){
+ const since=now-7*86400000
+ const items=(await q('SELECT tag,name,elo,level AS rank,stamp FROM (SELECT *,ROW_NUMBER() OVER(PARTITION BY tag ORDER BY stamp DESC) AS pos FROM ladder16 WHERE stamp>? ) WHERE pos=1 ORDER BY elo DESC,stamp DESC,tag LIMIT 20',since).all()).results
+ const entry=await q('SELECT tag FROM ladder16 WHERE owner=? AND stamp>?',me,since).first()
+ return reply({items,entry:entry?.tag||null,board:16})
+}
+if(op==='ladder')return ladder16()
+if(op==='unrank'){
+ await q('DELETE FROM ladder16 WHERE owner=?',me).run()
+ return ladder16()
+}
+if(['rankMe','player','iran','club','events','roster'].includes(op)){
 if(!e.BS_TOKEN&&op!=='roster')return bad('کلید آمار روی سرور تنظیم نشده است')
 const base=e.USE_ROYALE==='yes'?'https://bsproxy.royaleapi.dev/v1':'https://api.brawlstars.com/v1'
-if(['player','club'].includes(op)&&!/^#[0289PYLQGRJCUV]{3,15}$/.test(id))return bad('تگ معتبر وارد کن')
+if(['rankMe','player','club'].includes(op)&&!/^#[0289PYLQGRJCUV]{3,15}$/.test(id))return bad('تگ معتبر وارد کن')
 const path=op==='roster'?'/roster':op==='events'?'/events/rotation':op==='club'?'/clubs/'+encodeURIComponent(id):op==='iran'?'/rankings/IR/players?limit=50':'/players/'+encodeURIComponent(id)
 let sampled=false,stale=false,asOf=now
 const ttl=({iran:600,events:120,roster:86400})[op]
@@ -119,6 +156,13 @@ if(op==='roster')return reply({list:v.list,stale,asOf})
 if(op==='events')return reply({items:Array.isArray(v)?v:v.items||[]})
 if(op==='club')return reply({tag:v.tag,name:v.name,cups:v.requiredTrophies||0,members:v.members?.length||0,total:v.trophies})
 if(op==='iran')return reply({stale,asOf,items:v.items.slice(0,50).map(x=>({name:x.name,tag:x.tag,cups:x.trophies}))})
+if(op==='rankMe'){
+ if(v.tag!==id||typeof v.name!=='string'||!Number.isSafeInteger(v.rankedElo)||v.rankedElo<=0)return bad('امتیاز معتبر رنکد از بازی دریافت نشد')
+ const level=Number.isInteger(v.rankedRank)?v.rankedRank:null
+ await q('DELETE FROM ladder16 WHERE stamp<=?',now-604800000).run()
+ await q('INSERT OR REPLACE INTO ladder16(owner,tag,name,elo,level,stamp) VALUES(?,?,?,?,?,?)',me,id,v.name,v.rankedElo,level,now).run()
+ return ladder16()
+}
 let battles=await get(path+'/battlelog').catch(()=>null)
 if(sampled){let work=sample(battles,id,q,e.DB,now).catch(()=>{})
 if(ctx?.waitUntil)ctx.waitUntil(work);else await work}
