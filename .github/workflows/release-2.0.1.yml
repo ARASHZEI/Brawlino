@@ -1,0 +1,23 @@
+name: Publish Brawlino 2.0.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-2.0.1.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and publish signed Android update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd docs/downloads
+          echo "47fb497a9a832310850f4d93d4721dc72fbe7dfcb19430ce072ef64c11011c59  Brawlino-2.0.1-update.apk" > SHA256SUMS
+          sha256sum --check SHA256SUMS
+          gh release create v2.0.1 Brawlino-2.0.1-update.apk SHA256SUMS --target "$GITHUB_SHA" --prerelease --title "Brawlino 2.0.1 · آزمایشی" --notes "به‌روزرسانی براولینو برای اندروید ۸ به بالا با امضای آزمایشی نسخهٔ ۲.۰ و نشانی جدید https://arashzei.github.io/Brawlino/"
