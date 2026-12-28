@@ -1,0 +1,16 @@
+1 ICON "out/brawlino.ico"
+101 RCDATA "out/windows.html"
+1 VERSIONINFO
+FILEVERSION 2,0,1,0
+PRODUCTVERSION 2,0,1,0
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "040904B0"
+  BEGIN
+   VALUE "ProductName", "Brawlino"
+   VALUE "FileDescription", "Brawlino for Windows"
+   VALUE "FileVersion", "2.0.1"
+  END
+ END
+END

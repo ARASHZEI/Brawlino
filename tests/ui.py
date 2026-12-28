@@ -23,7 +23,7 @@ with sync_playwright() as pw:
  p.route('https://teamyar-community.arzyndev.workers.dev/**',route)
  p.route('https://cdn.brawlify.com/profile-icons/regular/*',lambda r:r.fulfill(path='art/48000006.png') if r.request.url.endswith('/28000403.png') else r.abort())
  p.add_init_script("localStorage.tourOff='yes'")
- p.goto(Path('assets/index.html').resolve().as_uri())
+ p.goto(os.getenv('APP_URL') or Path('assets/index.html').resolve().as_uri())
  p.wait_for_function('!busy');p.evaluate("L.tourOff='yes'")
  def snap(t):
   p.wait_for_timeout(120)
